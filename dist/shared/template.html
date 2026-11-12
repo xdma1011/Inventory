@@ -41,6 +41,22 @@
             <button type="button" class="view-only-badge" onclick="confirmUnlockEdit()">🔒 عرض فقط — اضغط لفتح التعديل</button>
         </div>
 
+        <!-- UPLOAD -->
+        <div class="upload-section">
+            <span>📤 بيانات النظام:</span>
+            <input type="file" id="systemFile" multiple onchange="uploadSystemData()"
+                accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
+            <button class="btn btn-info" onclick="uploadSystemData()">🔄 تحميل</button>
+            <button class="btn btn-warning" onclick="togglePasteBox()">📋 لصق</button>
+            <button class="btn btn-danger" onclick="clearSystemData()">❌ مسح</button>
+        </div>
+        <div class="foodics-row"><a class="btn btn-foodics" id="foodicsLevelsLink" href="https://console.foodics.com/reports/inventory-levels" target="_blank" rel="noopener">🔗 افتح مستويات المخزون بفوديكس (لتنزيل الملف)</a></div>
+        <div class="paste-sys" id="pasteSysBox" style="display:none">
+            <textarea id="pasteSysArea" placeholder="افتح ملف CSV بأي تطبيق نصوص، انسخ محتواه كاملاً والصقه هنا&#10;Name,SKU,Barcode,Storage Unit,Quantity&#10;بندق,sk-0062,,G,600"></textarea>
+            <button class="btn btn-info" onclick="pasteSystemData()">✔ اقرأ الملصوق</button>
+            <button class="btn btn-success" onclick="pasteSystemData(true)">➕ أضف للموجود (دمج)</button>
+        </div>
+
         <!-- CONTROLS -->
         <div class="controls">
             <div class="search-box">
@@ -89,22 +105,6 @@
 
         <!-- SORT BANNER -->
         <div class="sort-mode-banner" id="sortBanner">⚠️ الجدول مرتب حسب أكبر فرق — اضغط "إعادة الترتيب الأصلي" للرجوع
-        </div>
-
-        <!-- UPLOAD -->
-        <div class="upload-section">
-            <span>📤 بيانات النظام:</span>
-            <input type="file" id="systemFile" multiple onchange="uploadSystemData()"
-                accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
-            <button class="btn btn-info" onclick="uploadSystemData()">🔄 تحميل</button>
-            <button class="btn btn-warning" onclick="togglePasteBox()">📋 لصق</button>
-            <button class="btn btn-danger" onclick="clearSystemData()">❌ مسح</button>
-        </div>
-        <div class="foodics-row"><a class="btn btn-foodics" id="foodicsLevelsLink" href="https://console.foodics.com/reports/inventory-levels" target="_blank" rel="noopener">🔗 افتح مستويات المخزون بفوديكس (لتنزيل الملف)</a></div>
-        <div class="paste-sys" id="pasteSysBox" style="display:none">
-            <textarea id="pasteSysArea" placeholder="افتح ملف CSV بأي تطبيق نصوص، انسخ محتواه كاملاً والصقه هنا&#10;Name,SKU,Barcode,Storage Unit,Quantity&#10;بندق,sk-0062,,G,600"></textarea>
-            <button class="btn btn-info" onclick="pasteSystemData()">✔ اقرأ الملصوق</button>
-            <button class="btn btn-success" onclick="pasteSystemData(true)">➕ أضف للموجود (دمج)</button>
         </div>
 
         <!-- TABLE -->

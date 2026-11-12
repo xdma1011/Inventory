@@ -2927,3 +2927,8 @@ body.dark #addQtyInput { background: #10131a; color: #eceff1; }
 #shopTab .oc-result.d-ok { background: #e8f5e9; color: #2e7d32; }
 #shopTab .oc-result.d-warn { background: #fff8e1; color: #e65100; }
 #shopTab .oc-result.d-buy { background: #ffebee; color: #c62828; }
+
+/* شريط الرفع فوق: الأزرار بتنزل لسطر تاني بدل ما تنقص من الشاشة */
+.upload-section { flex-wrap: wrap; }
+.upload-section input[type="file"] { min-width: 0; flex: 1 1 55%; max-width: none; }
+.upload-section .btn { flex: 1 1 28%; width: auto; min-width: 0; white-space: nowrap; }
