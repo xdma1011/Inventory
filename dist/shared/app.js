@@ -30,7 +30,7 @@ const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
 (function applyViewOnlyMode() {
     if (!VIEW_ONLY) return;
     // أزرار/عناصر البحث والفلترة مسموحة — هي عرض بس ما بتعدّل ولا بترفع أي بيانات
-    const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3']);
+    const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
     function lockNode(node) {
         if (!(node instanceof Element)) return;
         if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id)) {
@@ -879,7 +879,7 @@ function lockEditAgain() {
         // ينبّه بصمت. الاستبدال الفعلي لبيانات الجهاز بنسخة السحابة ما بيصير إلا لما المستخدم بنفسه يضغط
         // زر Sync يدوياً، وبعد ما يوافق صراحة على نافذة التأكيد.
         async function syncWithCloud(auto) {
-            if (VIEW_ONLY) return; // وضع عرض فقط — ممنوع أي رفع أو سحب مزامنة إطلاقاً
+            if (VIEW_ONLY) { if (!auto) showToast('الصفحة بوضع عرض فقط — المزامنة مقفولة', 'warning'); return; } // وضع عرض فقط — ممنوع أي رفع أو سحب مزامنة إطلاقاً
             const btn = document.getElementById('syncBtn');
             if (!supabaseClient) { if (!auto) showToast('تعذر تحميل مكتبة المزامنة', 'error'); return; }
             if (btn && !auto) { btn.disabled = true; btn.textContent = '🔄 جاري...'; }
@@ -964,8 +964,9 @@ function lockEditAgain() {
         // يجيب آخر نسخة موجودة بالسحابة (آخر مزامنة) ويستبدل فيها الجرد الحالي على هالجهاز بالكامل —
         // بغض النظر عن التاريخ (Override صريح)، بعد تأكيد المستخدم لأنه إجراء غير قابل للتراجع
         async function forcePullFromCloud() {
-            if (VIEW_ONLY) return;
+            if (VIEW_ONLY) { showToast('الصفحة بوضع عرض فقط — افتح التعديل أول عشان تسترجع من السحابة', 'warning'); return; }
             if (!supabaseClient) { showToast('تعذر تحميل مكتبة المزامنة', 'error'); return; }
+            showToast('⏳ جاري جلب آخر نسخة من السحابة...', 'success');
             // التأكيد صار عبر كلمة السر (confirmForcePull) بدل نافذة confirm عادية
             try {
                 const { data: cloudRow, error } = await supabaseClient
@@ -975,17 +976,35 @@ function lockEditAgain() {
                     .maybeSingle();
                 if (error) throw error;
                 if (!cloudRow) { showToast('ما في نسخة محفوظة بالسحابة لهالفرع', 'warning'); return; }
+                const cp = typeof cloudRow.payload === 'string' ? JSON.parse(cloudRow.payload) : cloudRow.payload;
+                if (!cp || !cp.data) { showToast('النسخة بالسحابة فاضية أو تالفة — ما تغيّر شي', 'error'); return; }
 
-                localStorage.setItem(window.LS_KEY, JSON.stringify(cloudRow.payload));
+                // نفضّي الجدول أول: الأصناف اللي مش موجودة بنسخة السحابة كانت تضل بقيمها القديمة، فيبين إنه الاسترجاع ما اشتغل
+                inventoryData.forEach((_, i) => {
+                    ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                        const el = document.getElementById(`${n}-${i}`);
+                        if (el) { el.value = ''; el.title = ''; el.readOnly = false; el.classList.remove('cell-locked'); }
+                    });
+                });
+                systemData = cp.systemData || {};
+                localStorage.setItem(window.LS_KEY, JSON.stringify(cp));
                 loadSavedData();
+                inventoryData.forEach((_, i) => {
+                    ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                        const el = document.getElementById(`${n}-${i}`);
+                        if (el && el.value) el.title = el.value;
+                        if (el && cellHasValue(el)) lockExprCell(el);
+                    });
+                });
                 if (cloudRow.history) saveInventoryHistory(cloudRow.history);
                 loadPreviousSnapshot();
                 inventoryData.forEach((_, i) => calculateRow(i));
                 renderHistoryTab();
-                showToast('تم استرجاع آخر نسخة من السحابة ✓', 'success');
+                const when = cloudRow.updated_at ? new Date(cloudRow.updated_at).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+                showToast('تم استرجاع آخر نسخة من السحابة ✓' + (when ? ' — محفوظة ' + when : ''), 'success');
             } catch (e) {
                 console.error('Force pull failed', e);
-                showToast('تعذر جلب النسخة من السحابة', 'error');
+                showToast('تعذر جلب النسخة من السحابة: ' + ((e && e.message) || 'تحقق من الإنترنت'), 'error');
             }
         }
 
@@ -1770,6 +1789,7 @@ function lockEditAgain() {
         function collectDiffRows() {
             if (!Object.keys(systemData || {}).length) { showToast('ارفع بيانات النظام أول عشان تنحسب الفروقات', 'error'); return null; }
             const prio = (typeof diffPhotoPriority !== 'undefined' ? diffPhotoPriority : []).map(s => s.toLowerCase());
+            const always = (typeof diffAlwaysShow !== 'undefined' ? diffAlwaysShow : []).map(s => s.toLowerCase());
             const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', 'باتش': 'باتش', Batch: 'باتش' };
             const top = [], rest = [], bySku = {};
             let zero = 0, noSys = 0;
@@ -1781,6 +1801,7 @@ function lockEditAgain() {
                 const row = { name: it.name, diff, unit: UNIT_AR[resultUnitOf(i)] || resultUnitOf(i) };
                 bySku[it.sku.toLowerCase()] = row;
                 if (Math.abs(diff) < 0.005) { zero++; return; }
+                if (always.includes(it.sku.toLowerCase())) return; // بتطلع بقسم الصحون تحت
                 (prio.includes(it.sku.toLowerCase()) || it.category === 'matrix' || it.category === 'water' ? top : rest).push(row);
             });
             // أزواج بتعوّض بعض: الفرق الصافي = مجموع فروقاتهم (بيطلع بس لما كل أصناف الزوج إلها رصيد بالنظام)
@@ -1789,12 +1810,16 @@ function lockEditAgain() {
                 if (parts.some(x => !x)) return null;
                 return { title: pr.title, parts, net: { diff: parts.reduce((t, x) => t + x.diff, 0), unit: parts[0].unit } };
             }).filter(Boolean);
+            // الصحون والعلب المهمة: دايماً ظاهرة بالترتيب المحدد، حتى لو فرقها 0
+            const dishes = always.map(sk => bySku[sk]).filter(Boolean).map(r => ({ ...r, dish: true }));
             const byAbs = (a, b) => Math.abs(b.diff) - Math.abs(a.diff);
             top.sort(byAbs); rest.sort(byAbs);
-            if (!top.length && !rest.length) { showToast('✅ ما في ولا فرق — كل الأصناف متطابقة', 'success'); return null; }
-            return { top, rest, zero, noSys, pairs };
+            if (!top.length && !rest.length && !dishes.length) { showToast('✅ ما في ولا فرق — كل الأصناف متطابقة', 'success'); return null; }
+            const diffCount = top.length + rest.length + dishes.filter(r => Math.abs(r.diff) >= 0.005).length;
+            return { top, rest, zero, noSys, pairs, dishes, diffCount };
         }
-        const DIFF_SECTIONS = ['🍽️ الصحون والتعبئة والماتركس', '📦 باقي المواد'];
+        const DIFF_SECTIONS = ['🧃 التعبئة والإنتاج والماتركس', '📦 باقي المواد'];
+        const DISHES_TITLE = '🍽️ الصحون والعلب — كلها حتى اللي فرقها 0';
         const PAIRS_TITLE = '⚖️ الفرق الصافي — أصناف بتعوّض بعض';
         const diffNum = r => Math.abs(r.diff) < 0.005 ? '0' : (r.diff > 0 ? '+' : '−') + Math.abs(r.diff).toLocaleString('en-US', { maximumFractionDigits: 2 });
         const pairDetail = pr => pr.parts.map(x => `${x.name} ${diffNum(x)}`).join('  ·  ');
@@ -1847,6 +1872,10 @@ function lockEditAgain() {
             const lines = [`*فروقات الجرد — ${window.BRANCH_NAME || ''}*`,
                 new Date().toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }),
                 'الفرق = الجرد − النظام'];
+            if (d.dishes.length) {
+                lines.push('', `*${DISHES_TITLE}*`);
+                d.dishes.forEach(r => lines.push(`${RLM}${r.name}: ${Math.abs(r.diff) < 0.005 ? '0 ✅' : waNum(r.diff) + ' ' + r.unit + ' ❌'}`));
+            }
             if (d.pairs.length) {
                 lines.push('', `*${PAIRS_TITLE}*`);
                 d.pairs.forEach(pr => {
@@ -1859,11 +1888,79 @@ function lockEditAgain() {
                 lines.push('', `*${title}*`);
                 rows.forEach(r => lines.push(`${RLM}${r.name}: ${waNum(r.diff)} ${r.unit}`));
             });
-            const foot = [`${d.top.length + d.rest.length} صنف فيه فرق`, `${d.zero} صنف بدون فرق`];
+            const foot = [`${d.diffCount} صنف فيه فرق`, `${d.zero} صنف بدون فرق`];
             if (d.noSys) foot.push(`${d.noSys} صنف ما إله رصيد بالنظام`);
             lines.push('', foot.join(' · '));
+            lines.push(...oddWhatsAppLines()); // آخر الرسالة: الأرقام غير المنطقية
             sendWhatsApp(lines.join('\n'), SUPERVISOR_WHATSAPP, 'الفروق للسوبر فايزر');
         }
+        // ═══════════ 🚩 الأرقام غير المنطقية — تنبيه لأخطاء الإدخال (كيلو بدل غرام، فاتورة غلط، فاصلة بمكان غلط...) ═══════════
+        // الحدود قابلة للتعديل من نافذة «🚩 أرقام غير منطقية» وبتنحفظ على الجهاز
+        const ODD_LS_KEY = 'oddCfg_' + (window.BRANCH_ID || 'gardens') + '_v2';
+        // فرق غير منطقي = فرق كبير بالكمية نفسها (مثلاً 10 كيلو) — الحدود قابلة للتعديل من النافذة
+        const ODD_DEFAULTS = { absG: 10000, absPC: 100, absB: 5, zero: false };
+        function loadOddCfg() { try { return Object.assign({}, ODD_DEFAULTS, JSON.parse(localStorage.getItem(ODD_LS_KEY)) || {}); } catch (e) { return Object.assign({}, ODD_DEFAULTS); } }
+        function saveOddCfg(c) { try { localStorage.setItem(ODD_LS_KEY, JSON.stringify(c)); } catch (e) {} }
+        function isItemTouched(i) {
+            return ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].some(n => {
+                const el = document.getElementById(`${n}-${i}`); return el && String(el.value || '').trim() !== '';
+            });
+        }
+        function collectOddRows() {
+            const cfg = loadOddCfg();
+            const sysAll = systemData || {};
+            if (!Object.keys(sysAll).length) return { rows: [], cfg, noSys: true };
+            const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', 'باتش': 'باتش', Batch: 'باتش' };
+            const rows = [];
+            inventoryData.forEach((it, i) => {
+                const sys = sysAll[it.sku.toLowerCase()];
+                if (sys === undefined) return;
+                const touched = isItemTouched(i);
+                if (!touched && !cfg.zero) return; // اللي ما انعد ما بنحسبه غير منطقي إلا إذا طلبت
+                const cnt = parseFloat((document.getElementById(`result-${i}`) || { textContent: '0' }).textContent.replace(/,/g, '')) || 0;
+                const u = resultUnitOf(i);
+                const minAbs = (u === 'G' || u === 'ML') ? cfg.absG : (u === 'باتش' || u === 'Batch') ? cfg.absB : cfg.absPC;
+                const diff = cnt - sys;
+                if (!(minAbs > 0) || Math.abs(diff) < minAbs) return;
+                rows.push({ i, name: it.name, sku: it.sku, cnt, sys, diff, unit: UNIT_AR[u] || u, touched });
+            });
+            rows.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+            return { rows, cfg, noSys: false };
+        }
+        function openOddModal() {
+            const cfg = loadOddCfg();
+            ['absG', 'absPC', 'absB'].forEach(k => { const el = document.getElementById('odd_' + k); if (el) el.value = cfg[k]; });
+            ['zero'].forEach(k => { const el = document.getElementById('odd_' + k); if (el) el.checked = !!cfg[k]; });
+            renderOddList();
+            document.getElementById('oddModal').classList.add('show');
+        }
+        function closeOddModal() { document.getElementById('oddModal').classList.remove('show'); }
+        function onOddCfgChange() {
+            const cfg = loadOddCfg();
+            ['absG', 'absPC', 'absB'].forEach(k => { const el = document.getElementById('odd_' + k); if (el && el.value !== '') cfg[k] = Math.max(0, parseFloat(el.value) || 0); });
+            ['zero'].forEach(k => { const el = document.getElementById('odd_' + k); if (el) cfg[k] = el.checked; });
+            saveOddCfg(cfg); renderOddList();
+        }
+        function resetOddCfg() { saveOddCfg(Object.assign({}, ODD_DEFAULTS)); openOddModal(); }
+        function renderOddList() {
+            const box = document.getElementById('oddList'); if (!box) return;
+            const { rows, noSys } = collectOddRows();
+            const t = document.getElementById('oddTitle');
+            if (t) t.textContent = `🚩 أرقام غير منطقية${noSys ? '' : ` (${rows.length})`}`;
+            box.innerHTML = noSys ? '<div class="bc-empty">ارفع بيانات النظام أول عشان نقارن</div>'
+                : !rows.length ? '<div class="bc-empty">✅ ما في ولا رقم غريب حسب الحدود الحالية</div>'
+                : rows.map(r => `<div class="odd-row sev${Math.abs(r.diff) >= 2 * ((r.unit === 'غرام' || r.unit === 'مل') ? loadOddCfg().absG : r.unit === 'باتش' ? loadOddCfg().absB : loadOddCfg().absPC) ? 5 : 3}" onclick="closeOddModal(); jumpToUncountedItem(${r.i})"><div class="odd-top"><b>${r.name}</b><span class="odd-nums">الفرق ${waNum(r.diff)} ${r.unit}</span></div><div class="odd-why">جرد ${r.touched ? r.cnt.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'ما انعد'} · نظام ${r.sys.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div></div>`).join('');
+        }
+        function oddWhatsAppLines() {
+            const { rows, noSys } = collectOddRows();
+            if (noSys) return [];
+            const RLM = '‏';
+            const out = ['', '*🚩 فرق غير منطقي*'];
+            if (!rows.length) { out.push('✅ ما في'); return out; }
+            rows.forEach(r => out.push(`${RLM}${r.name}: ${waNum(r.diff)} ${r.unit}`));
+            return out;
+        }
+
         // نافذة الإرسال المشتركة (wa-send.js) — وإذا مش محمّلة لأي سبب: فتح مباشر للرقم الافتراضي زي قبل
         function sendWhatsApp(text, number, label) {
             if (typeof openWhatsAppSend === 'function') return openWhatsAppSend(text, number, label);
@@ -1875,23 +1972,23 @@ function lockEditAgain() {
         function exportDiffPhoto(mode) {
             const d = collectDiffRows();
             if (!d) return;
-            const { top, rest, zero, noSys, pairs } = d;
+            const { top, rest, zero, noSys, pairs, dishes, diffCount } = d;
             const pairH = 60;
 
             // الفرق أول عمود (يمين) بعرض قد أطول رقم، والاسم لاصق فيه مباشرة — عرض الصورة قد المحتوى
             const rowH = 44, secH = 40, headH = 96, footH = 64, S = 2, PAD = 20, GAP = 22;
             const F = 'Tahoma, Arial, sans-serif';
             const branch = window.BRANCH_NAME || '';
-            const sections = [[DIFF_SECTIONS[0], top], [DIFF_SECTIONS[1], rest]].filter(s => s[1].length);
-            const diffText = r => diffNum(r) + ' ' + r.unit;
+            const sections = [[DISHES_TITLE, dishes], [DIFF_SECTIONS[0], top], [DIFF_SECTIONS[1], rest]].filter(s => s[1].length);
+            const diffText = r => diffNum(r) + ' ' + r.unit + (r.dish ? (Math.abs(r.diff) < 0.005 ? ' ✅' : ' ❌') : '');
             const titleTxt = `فروقات الجرد — ${branch}`;
             const subTxt = new Date().toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) + '  ·  الفرق = الجرد − النظام';
-            const foot = [`${top.length + rest.length} صنف فيه فرق`, `${zero} صنف بدون فرق`];
+            const foot = [`${diffCount} صنف فيه فرق`, `${zero} صنف بدون فرق`];
             if (noSys) foot.push(`${noSys} صنف ما إله رصيد بالنظام`);
             const footTxt = foot.join('  ·  ');
             const m = document.createElement('canvas').getContext('2d');
             const wOf = (font, t) => { m.font = font; return m.measureText(t).width; };
-            const all = top.concat(rest);
+            const all = dishes.concat(top, rest);
             const pairNetTxt = pr => 'صافي ' + diffText(pr.net);
             const diffW = Math.ceil(Math.max(wOf(`bold 15px ${F}`, 'الفرق'), ...all.map(r => wOf(`bold 17px ${F}`, diffText(r))), ...pairs.map(pr => wOf(`bold 17px ${F}`, pairNetTxt(pr)))));
             const NAME_MAX = 360;
@@ -1944,7 +2041,7 @@ function lockEditAgain() {
                 rows.forEach((r, k) => {
                     ctx.fillStyle = k % 2 ? '#f7f8fc' : '#ffffff'; ctx.fillRect(0, y, W, rowH);
                     ctx.textAlign = 'right';
-                    ctx.fillStyle = r.diff > 0 ? '#2e7d32' : '#c62828'; ctx.font = `bold 17px ${F}`;
+                    ctx.fillStyle = Math.abs(r.diff) < 0.005 ? '#607d8b' : r.diff > 0 ? '#2e7d32' : '#c62828'; ctx.font = `bold 17px ${F}`;
                     ctx.fillText(diffText(r), diffRight, y + rowH / 2);
                     ctx.fillStyle = '#212121';
                     let fs = 16; ctx.font = `${fs}px ${F}`;
@@ -3620,10 +3717,12 @@ function lockEditAgain() {
     function toggleMoreMenu() {
         const m = document.getElementById('moreMenu');
         if (m) m.classList.toggle('show');
+        const bm = document.getElementById('bn-more');
+        if (bm && m) bm.classList.toggle('open', m.classList.contains('show'));
     }
     document.addEventListener('click', e => {
         const m = document.getElementById('moreMenu');
-        if (m && m.classList.contains('show') && !m.contains(e.target) && !(e.target.closest && e.target.closest('#bn-more'))) m.classList.remove('show');
+        if (m && m.classList.contains('show') && !m.contains(e.target) && !(e.target.closest && e.target.closest('#bn-more'))) { m.classList.remove('show'); const bm = document.getElementById('bn-more'); if (bm) bm.classList.remove('open'); }
     });
 
     (function () {
@@ -3792,16 +3891,28 @@ function lockEditAgain() {
 
             renderOmCalc();
 
-            const others = [];
+            // ─── أول مربع: كل صنف تحت الحد الأدنى (مع مكسرات أم علي اللي ما بتغطي الشهر)، مقسوم حسب التصنيف ───
+            const below = [];
+            omRows.forEach(r => {
+                if (r.need > 0) below.push({ ...r, cat: "nuts", urgency: r.need, plan: { qtyTxt: `+ ${fmt(Math.ceil(r.need))} جم`, sub: `أم علي: الشهر بدو ${fmt(r.month)} جم — بيكفي ${fmt(r.days)} يوم` } });
+            });
             ITEMS.forEach(it => {
                 if (omKey(it)) return;
                 const min = minLevels[itemKey(it)] ?? 0;
-                if (min > 0 && it.qty < min) others.push({ ...it, min, urgency: min - it.qty, plan: buyPlan(it, min) });
+                if (min > 0 && it.qty < min) below.push({ ...it, min, cat: categorize(it.name), urgency: min - it.qty, plan: buyPlan(it, min) });
             });
-            others.sort((a, b) => b.urgency - a.urgency);
-            document.getElementById("otherShopList").innerHTML = others.length === 0
+            const CAT_LABELS = [["nuts", "🥜 مكسرات"], ["veg", "🥕 خضروات"], ["meat", "🥩 لحوم"], ["dish", "🍽️ أطباق وصحون"], ["pack", "📦 تعبئة وبلاستيك"], ["other", "🧺 أخرى"]];
+            const nc = document.getElementById("needCount");
+            if (nc) nc.textContent = below.length ? below.length + " صنف" : "";
+            document.getElementById("otherShopList").innerHTML = below.length === 0
                 ? `<div class="allok">✓ لا يوجد — كل الأصناف فوق حدها الأدنى</div>`
-                : others.map(r => `<li><b>${r.name}<span class="have">عندك ${fmt(r.qty)} ${r.unit} · الحد ${fmt(r.min)}${r.qty < 0 ? ' · رصيد سالب — جرد!' : ''}</span><span class="have">${r.plan.sub}</span></b><span class="qb">${r.plan.qtyTxt}</span></li>`).join("");
+                : CAT_LABELS.map(([cid, lbl]) => {
+                    const arr = below.filter(r => r.cat === cid).sort((a, b) => b.urgency - a.urgency);
+                    if (!arr.length) return "";
+                    return `<div class="need-cat"><div class="cat-head">${lbl}<span class="c">${arr.length}</span></div><ul>` +
+                        arr.map(r => `<li><b>${r.name}<span class="have">عندك ${fmt(r.qty)} ${r.unit}${r.min ? ` · الحد ${fmt(r.min)}` : ""}${r.qty < 0 ? ' · رصيد سالب — جرد!' : ''}</span><span class="have">${r.plan.sub}</span></b><span class="qb">${r.plan.qtyTxt}</span></li>`).join("") +
+                        `</ul></div>`;
+                }).join("");
 
             const needOf = it => {
                 const k = omKey(it);
@@ -3938,3 +4049,25 @@ function lockEditAgain() {
         if (l && FOODICS_LEVELS[b]) l.href = FOODICS_LEVELS[b];
     })();
 
+
+// ─── خانات البحث: أول ما تنكبس بيتظلل النص كامل، عشان تكتب بحث جديد على طول أو تصحّح من الصفر ───
+(function () {
+    const isSearchBox = el => el && el.tagName === 'INPUT' && el.type !== 'file' && /^(search|\w+Search)Input$/.test(el.id || '');
+    let justFocused = null;
+    document.addEventListener('focusin', e => {
+        const el = e.target;
+        if (!isSearchBox(el) || el.readOnly) return;
+        justFocused = el;
+        try { el.select(); } catch (err) {}
+        setTimeout(() => { try { if (document.activeElement === el) el.setSelectionRange(0, el.value.length); } catch (err) {} }, 0);
+    });
+    // الماوس/اللمس بعد التركيز مباشرة بيلغي التظليل — نمنعه مرة وحدة
+    document.addEventListener('mouseup', e => {
+        if (justFocused && e.target === justFocused) { e.preventDefault(); }
+        justFocused = null;
+    }, true);
+    document.addEventListener('touchend', () => {
+        const el = justFocused; justFocused = null;
+        if (el) setTimeout(() => { try { if (document.activeElement === el) el.setSelectionRange(0, el.value.length); } catch (err) {} }, 30);
+    }, true);
+})();

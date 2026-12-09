@@ -538,3 +538,25 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('stockFile').addEventListener('change', uploadStockFile);
     render();
 });
+
+// ─── خانات البحث: أول ما تنكبس بيتظلل النص كامل، عشان تكتب بحث جديد على طول أو تصحّح من الصفر ───
+(function () {
+    const isSearchBox = el => el && el.tagName === 'INPUT' && el.type !== 'file' && /^(search|\w+Search)Input$/.test(el.id || '');
+    let justFocused = null;
+    document.addEventListener('focusin', e => {
+        const el = e.target;
+        if (!isSearchBox(el) || el.readOnly) return;
+        justFocused = el;
+        try { el.select(); } catch (err) {}
+        setTimeout(() => { try { if (document.activeElement === el) el.setSelectionRange(0, el.value.length); } catch (err) {} }, 0);
+    });
+    // الماوس/اللمس بعد التركيز مباشرة بيلغي التظليل — نمنعه مرة وحدة
+    document.addEventListener('mouseup', e => {
+        if (justFocused && e.target === justFocused) { e.preventDefault(); }
+        justFocused = null;
+    }, true);
+    document.addEventListener('touchend', () => {
+        const el = justFocused; justFocused = null;
+        if (el) setTimeout(() => { try { if (document.activeElement === el) el.setSelectionRange(0, el.value.length); } catch (err) {} }, 30);
+    }, true);
+})();

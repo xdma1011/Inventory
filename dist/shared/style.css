@@ -1614,6 +1614,12 @@
   #shopTab .buybox .qb{color:var(--red);font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
   #shopTab .buybox .allok{padding:16px;color:var(--green-deep);font-weight:700;font-size:14.5px;text-align:center}
   #shopTab .buybox .bb-foot{background:var(--red-tint);padding:9px 16px;font-size:12.5px;font-weight:600;color:var(--red)}
+  #shopTab .buybox.om{margin-top:14px}
+  #shopTab .buybox.need .need-cat{border-bottom:1px solid var(--line)}
+  #shopTab .buybox.need .need-cat:last-child{border-bottom:none}
+  #shopTab .buybox.need .cat-head{display:flex;align-items:center;gap:8px;padding:9px 16px;background:var(--red-tint);color:var(--red);font-weight:800;font-size:14px}
+  #shopTab .buybox.need .cat-head .c{margin-inline-start:auto;background:var(--red);color:#fff;border-radius:999px;padding:1px 9px;font-size:12px}
+  #shopTab .buybox.need ul{padding:2px 16px}
   #shopTab .buybox.other{border-color:var(--amber);box-shadow:0 6px 18px rgba(176,115,26,.12);margin-top:14px}
   #shopTab .buybox.other .bb-head{background:var(--amber)}
   #shopTab .buybox.other .qb{color:var(--amber)}
@@ -2932,3 +2938,186 @@ body.dark #addQtyInput { background: #10131a; color: #eceff1; }
 .upload-section { flex-wrap: wrap; }
 .upload-section input[type="file"] { min-width: 0; flex: 1 1 55%; max-width: none; }
 .upload-section .btn { flex: 1 1 28%; width: auto; min-width: 0; white-space: nowrap; }
+
+/* ═══════════════════════════════════════════════════════════════
+   🤖 الشريط السفلي بشكل تطبيق أندرويد (Material 3 Navigation Bar)
+   + تلميعات خفيفة بالشكل — بدون تغيير أي أبعاد للبطاقات أو الجدول
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+    --nav-h: 64px;
+    --nav-bg: #141b2d;
+    --nav-fg: #9aa7bd;
+    --nav-active: #ffd54f;
+    --nav-pill: rgba(255, 213, 79, 0.16);
+}
+
+.bottom-nav {
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+    background: var(--nav-bg);
+    border-top: none;
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.05), 0 -6px 20px rgba(0, 0, 0, 0.28);
+    padding: 0 4px env(safe-area-inset-bottom, 0px);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-nav button {
+    gap: 4px;
+    padding: 10px 0 8px;
+    color: var(--nav-fg);
+    min-width: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* الأيقونة داخل "حبة" — بتتلوّن لما يكون التبويب مفتوح زي أندرويد */
+.bottom-nav .bn-ic {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(56px, 100%);
+    height: 30px;
+    border-radius: 15px;
+    transition: background-color .22s ease, transform .12s ease;
+}
+
+.bottom-nav .bn-ic::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--nav-pill);
+    transform: scaleX(0.4);
+    opacity: 0;
+    transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s ease;
+}
+
+.bottom-nav svg {
+    position: relative;
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.bottom-nav svg .f { fill: currentColor; stroke: none; }
+
+.bottom-nav .bn-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: .1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    transition: color .2s ease;
+}
+
+.bottom-nav button.active,
+.bottom-nav button.open {
+    color: var(--nav-active);
+}
+
+.bottom-nav button.active .bn-ic::before,
+.bottom-nav button.open .bn-ic::before {
+    transform: scaleX(1);
+    opacity: 1;
+}
+
+.bottom-nav button.active .bn-lbl { font-weight: 800; }
+.bottom-nav button.active svg { stroke-width: 2.2; }
+
+/* إحساس الضغطة (ripple خفيف) */
+.bottom-nav button:active .bn-ic {
+    background: rgba(255, 255, 255, 0.10);
+    transform: scale(0.94);
+}
+
+@media (hover: hover) {
+    .bottom-nav button:hover .bn-ic { background: rgba(255, 255, 255, 0.06); }
+}
+
+/* الشاشات الضيقة جداً (7 أزرار): نصغّر الحبة والنص شوي */
+@media (max-width: 360px) {
+    .bottom-nav .bn-ic { height: 28px; }
+    .bottom-nav svg { width: 21px; height: 21px; }
+    .bottom-nav .bn-lbl { font-size: 10px; }
+}
+
+/* كل اللي فوق الشريط ينزاح حسب ارتفاعه الجديد */
+body { padding-bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom, 0px)); }
+.op-bar { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
+.pad-fab { bottom: calc(var(--nav-h) + 32px + env(safe-area-inset-bottom, 0px)); }
+.toast { bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom, 0px)); }
+.cards-tab { padding-bottom: calc(var(--nav-h) + 18px); }
+
+/* ─── قائمة "المزيد" كـ bottom sheet ─── */
+.more-menu {
+    bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px;
+    padding: 6px 0;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+    transform-origin: bottom center;
+}
+
+.more-menu.show { animation: sheetUp .2s cubic-bezier(.2, .8, .2, 1); }
+
+@keyframes sheetUp {
+    from { opacity: 0; transform: translateY(14px) scale(.98); }
+    to { opacity: 1; transform: none; }
+}
+
+.more-menu button {
+    border-bottom: none;
+    border-radius: 14px;
+    width: calc(100% - 12px);
+    margin: 0 6px;
+    transition: background-color .15s ease;
+}
+
+.more-menu button:active { background: rgba(21, 101, 192, 0.10); }
+body.dark .more-menu button:active { background: rgba(255, 255, 255, 0.08); }
+
+/* ─── تلميعات عامة خفيفة (ألوان/ظلال/حركة بس — بلا أي تغيير بالأبعاد) ─── */
+html { -webkit-tap-highlight-color: transparent; }
+
+.toast {
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.sec-btn, .mtab, .chip {
+    transition: transform .1s ease, filter .15s ease, box-shadow .15s ease;
+}
+
+.btn:active, .sec-btn:active, .chip:active { transform: scale(0.97); filter: brightness(0.95); }
+
+input[type="text"]:focus-visible, input[type="number"]:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(66, 165, 245, 0.35);
+}
+
+.modal-box { border-radius: 20px; }
+
+/* ═══════════ 🚩 الأرقام غير المنطقية ═══════════ */
+.btn-oddwa { background: linear-gradient(135deg, #8e24aa, #6a1b9a) !important; color: #fff !important; }
+.odd-cfg { background: #f5f7fb; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+.odd-cfg summary { cursor: pointer; font-weight: 800; color: #1565c0; padding: 2px 0; }
+.odd-cfg label { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-weight: 600; }
+.odd-cfg input[type="number"] { width: 84px; padding: 5px 8px; border: 1.5px solid #cfd8dc; border-radius: 8px; font: inherit; text-align: center; }
+.odd-cfg .odd-chk input { width: 18px; height: 18px; }
+.odd-hint { font-size: 11.5px; color: #78909c; margin-top: 4px; }
+.odd-row { border-radius: 12px; padding: 9px 12px; margin-bottom: 7px; background: #fff8e1; border-inline-start: 4px solid #ffb300; cursor: pointer; }
+.odd-row.sev3, .odd-row.sev4 { background: #fff3e0; border-color: #ef6c00; }
+.odd-row.sev5 { background: #ffebee; border-color: #c62828; }
+.odd-row.sev1 { background: #eceff1; border-color: #90a4ae; }
+.odd-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.odd-nums { font-size: 12px; color: #546e7a; font-weight: 700; direction: rtl; }
+.odd-why { font-size: 12.5px; color: #4e342e; margin-top: 3px; }
+body.dark .odd-cfg { background: #232a3a; }
+body.dark .odd-row { background: #2a2f3d; color: #e0e0e0; }
+body.dark .odd-why, body.dark .odd-nums { color: #cfd8dc; }

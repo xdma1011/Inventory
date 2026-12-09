@@ -69,6 +69,7 @@
                 <button class="btn btn-diffphoto" type="button" id="diffShareBtn" style="display:none" onclick="exportDiffPhoto('share')">📤 مشاركة الفروق</button>
                 <button class="btn btn-diffwa" type="button" onclick="sendDiffWhatsApp()">💬 إرسال الفروق للسوبر فايزر (واتساب)</button>
                 <button class="btn btn-diffwa btn-negwa" type="button" onclick="sendNegativesWhatsApp()">⚠️ إرسال السوالب للسوبر فايزر (واتساب)</button>
+                <button class="btn btn-diffwa btn-oddwa" type="button" onclick="openOddModal()">🚩 أرقام غير منطقية</button>
             </div>
         </div>
 
@@ -203,7 +204,12 @@
             </div>
         </div>
         <div class="wrap">
-            <div class="buybox">
+            <div class="buybox need">
+                <div class="bb-head"><h2>🚨 لازم تشتري — تحت الحد الأدنى</h2><span class="lbl" id="needCount"></span></div>
+                <div id="otherShopList"></div>
+                <div class="bb-foot">كل صنف نزل عن حده الأدنى بيظهر هون تلقائيًا، مقسوم حسب التصنيف · حدّد «الحد الأدنى» من بطاقة الصنف تحت</div>
+            </div>
+            <div class="buybox om">
                 <div class="bb-head">
                     <h2>🛒 مشتريات أم علي</h2>
                     <span class="lbl">بيع اليوم:</span>
@@ -219,11 +225,6 @@
                 <div class="oc-note" id="omNote"></div>
                 <div id="omCalcRows"></div>
                 <div class="oc-result" id="omCalcResult"></div>
-            </div>
-            <div class="buybox other">
-                <div class="bb-head"><h2>🧾 مشتريات أخرى</h2></div>
-                <ul id="otherShopList"></ul>
-                <div class="bb-foot">حدّد «الحد الأدنى» لأي صنف من بطاقته تحت، وكل ما ينزل عنه يظهر هنا تلقائيًا</div>
             </div>
             <div class="file-note" id="shopFileNote"></div>
             <nav class="chips" id="chips"></nav>
@@ -487,13 +488,13 @@
 
     <!-- ═══════════ الشريط السفلي ═══════════ -->
     <nav class="bottom-nav" id="bottomNav">
-        <button onclick="navSearch()" id="bn-search"><span>🔍</span>بحث</button>
-        <button onclick="openScanner('search')" id="bn-scan"><span>📷</span>مسح</button>
-        <button onclick="switchMainTab('cards')" id="bn-cards"><span>🗂</span>بطاقات</button>
-        <button onclick="switchMainTab('inv')" id="bn-inv"><span>📋</span>الجرد</button>
-        <button onclick="switchMainTab('shop')" id="bn-shop"><span>🛒</span>المشتريات</button>
-        <button onclick="switchMainTab('history')" id="bn-history"><span>📊</span>الجرودات</button>
-        <button onclick="toggleMoreMenu()" id="bn-more"><span>⚙️</span>المزيد</button>
+        <button onclick="navSearch()" id="bn-search"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.6-4.6"/></svg></i><b class="bn-lbl">بحث</b></button>
+        <button onclick="openScanner('search')" id="bn-scan"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8V6a2.5 2.5 0 0 1 2.5-2.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2"/><path d="M7 12h10"/></svg></i><b class="bn-lbl">مسح</b></button>
+        <button onclick="switchMainTab('cards')" id="bn-cards"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="13" height="13.5" rx="2.5"/><path d="M8 3.5h9.5A3 3 0 0 1 20.5 6.5V16"/></svg></i><b class="bn-lbl">بطاقات</b></button>
+        <button onclick="switchMainTab('inv')" id="bn-inv"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="16" rx="2.5"/><path d="M9 3.5h6v2.5H9z"/><path d="M8.5 11h7M8.5 15h4.5"/></svg></i><b class="bn-lbl">الجرد</b></button>
+        <button onclick="switchMainTab('shop')" id="bn-shop"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3.5h2.6l2.3 11a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.5-1.2l1.6-6.6H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg></i><b class="bn-lbl">المشتريات</b></button>
+        <button onclick="switchMainTab('history')" id="bn-history"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V11M12 20.5V4.5M19 20.5V14"/></svg></i><b class="bn-lbl">الجرودات</b></button>
+        <button onclick="toggleMoreMenu()" id="bn-more"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6" class="f"/><circle cx="12" cy="12" r="1.6" class="f"/><circle cx="18.5" cy="12" r="1.6" class="f"/></svg></i><b class="bn-lbl">المزيد</b></button>
     </nav>
 
     <!-- قائمة المزيد -->
@@ -501,10 +502,32 @@
         <button onclick="toggleMoreMenu(); toggleTools()">🔧 لوحة الأدوات</button>
         <button onclick="toggleMoreMenu(); openColModal()">🧱 الأعمدة</button>
         <button onclick="toggleMoreMenu(); openUncountedModal()">📭 اللي لسا ما اتعد</button>
+        <button onclick="toggleMoreMenu(); openOddModal()">🚩 أرقام غير منطقية</button>
         <button onclick="toggleMoreMenu(); openBarcodeManager()">🔗 الباركودات</button>
         <button onclick="toggleMoreMenu(); exportLsFile()">💾 تصدير نسخة احتياطية</button>
         <button onclick="toggleMoreMenu(); importLsFile()">📂 استيراد نسخة</button>
         <button onclick="toggleDarkMode()" id="darkModeBtn">🌙 الوضع الليلي</button>
+    </div>
+
+    <!-- 🚩 الأرقام غير المنطقية -->
+    <div class="modal-overlay" id="oddModal" onclick="if(event.target===this)closeOddModal()">
+        <div class="modal-box odd-box" style="max-width:440px;text-align:right">
+            <h3 style="margin-bottom:4px" id="oddTitle">🚩 أرقام غير منطقية</h3>
+            <p style="font-size:12px;color:#666;margin-bottom:8px">مقارنة الجرد بالنظام — اضغط على أي صنف لتروح عليه. القائمة بتنضاف لآخر رسالة الفروق للسوبر فايزر.</p>
+            <details class="odd-cfg">
+                <summary>⚙️ من قديش الفرق بيعتبر غير منطقي؟</summary>
+                <div class="odd-hint">أي صنف فرقه (جرد − نظام) أكبر من هالحد، بالزايد أو بالناقص:</div>
+                <label>غرام / مل: <input type="number" inputmode="decimal" id="odd_absG" min="0" oninput="onOddCfgChange()"> <span class="odd-hint">10000 = 10 كيلو</span></label>
+                <label>حبة: <input type="number" inputmode="decimal" id="odd_absPC" min="0" oninput="onOddCfgChange()"></label>
+                <label>باتش: <input type="number" inputmode="decimal" id="odd_absB" min="0" oninput="onOddCfgChange()"></label>
+                <label class="odd-chk"><input type="checkbox" id="odd_zero" onchange="onOddCfgChange()"> ضمّن الأصناف اللي ما انعدت</label>
+                <button type="button" class="btn btn-transfer2" style="margin-top:6px" onclick="resetOddCfg()">↩ رجّع الاقتراح الافتراضي</button>
+            </details>
+            <div id="oddList" style="max-height:55vh;overflow-y:auto"></div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+                <button class="btn btn-danger" style="flex:1;justify-content:center" onclick="closeOddModal()">إغلاق</button>
+            </div>
+        </div>
     </div>
 
     <!-- المواد التي لم تُعد إطلاقاً -->

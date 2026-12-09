@@ -66,7 +66,7 @@ const inventoryData = [
             { name: "معكرونة سباغتي خام", sku: "sk-0034", unit: "G", packageSize: 10.0, secondOp: "*", secondVal: 1, isFixed: false, note: "كرتون = 10 كيلو", pkgBarcode: "", unitBarcode: "" },
             { name: "رقائق مجمدة", sku: "sk-0060", unit: "G", packageSize: 0.4, secondOp: "*", secondVal: 1, isFixed: false, note: "الطرد = 400 غرام (0.4 كيلو)", filter: "رقائق ام علي مجمد", pkgBarcode: "", unitBarcode: "" },
             { name: "رقائق مطبوخة", sku: "p-0129", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, note: "منتج نهائي — معامل الفاقد ÷ 1.1", filter: "رقائق منتجة مطبوخة", pkgBarcode: "", unitBarcode: "" },
-            { name: "خبز توست", sku: "sk-0061", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
+            { name: "خبز توست", sku: "sk-0061", unit: "G", packageSize: 0.6, oldPackageSizes: [1], secondOp: "/", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
             { name: "بندق", sku: "sk-0062", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, filter: "بندق خلطة ام علي مكسرات", pkgBarcode: "", unitBarcode: "" },
             { name: "جوز هند", sku: "sk-0063", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, filter: "جوز هند خلطة ام علي مكسرات", pkgBarcode: "", unitBarcode: "" },
             { name: "كاجو", sku: "sk-0065", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, filter: "كاجو خلطة ام علي مكسرات", pkgBarcode: "", unitBarcode: "" },
@@ -129,6 +129,8 @@ const batchDefaults = {
 // صورة الفروقات: هالأصناف (بالحبة — صحون وتعبئة وماتركس ومياه) بتطلع أول شي، وبعدها باقي المواد
 const diffPhotoPriority = ['sk-0042', 'sk-0092', 'p-0123', 'sk-0091', 'p-0174', 'sk-0177', 'p-0163', 'sk-0099', 'sk-0128', 'p-0127', 'p-0124', 'p-0125', 'sk-0080', 'sk-0079'];
 // أصناف بتعوّض بعض (الزبون بياخد دقة بدل شطة...) — بيطلع فرقهم الصافي (المجموع) أول الصورة والرسالة
+// الصحون والعلب المهمة: بتطلع أول رسالة/صورة الفروقات دايماً بهالترتيب — حتى لو الفرق 0 (عشان يبيّن إنها سليمة)
+const diffAlwaysShow = ['sk-0042', 'sk-0091', 'sk-0092', 'p-0174', 'p-0123', 'P-0181', 'p-0163', 'sk-0177', 'sk-0128'];
 const diffPairs = [
     { title: 'معكرونة كوع + قلم', skus: ['sk-0033', 'sk-0035'] },
     { title: 'شطة + دقة منتجة', skus: ['p-0124', 'p-0125'] }
