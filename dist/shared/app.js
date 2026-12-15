@@ -115,6 +115,29 @@ function lockEditAgain() {
         // minimum values per index
         const minValues = new Array(inventoryData.length).fill(0);
 
+        // ─── مفاتيح الخانات ───
+        // الطرود: 1-4 + 9 (الخامسة) | الحبات: 5-7 + 10 (الخامسة) + 8 (السالب، تبقى آخر خانة) | الكرتونة: 11 (مربع لحاله)
+        // المفاتيح القديمة ما تغيّرت عشان الجرد المحفوظ والسحابة والأرشيف يضلوا شغّالين
+        const PKG_KS = [1, 2, 3, 4, 9];
+        const UNIT_KS = [5, 6, 7, 10, 8];
+        const ADD_UNIT_KS = [5, 6, 7, 10];
+        const CARTON_K = 11;
+        const ROW_KS = [...PKG_KS, ...UNIT_KS];
+        const NAV_KS = [...ROW_KS, CARTON_K];
+        const ALL_KS = NAV_KS;
+        const INPUT_NAMES = ALL_KS.map(k => 'input' + k);
+        // حجم الكرتونة: من ملاحظة الصنف (كرتون = N) وإلا نفس حجم الطرد — بنفس وحدة الطرد، وقابل للتعديل بالجدول/البطاقة
+        function cartonDefaultSize(item) {
+            const m = String((item && item.note) || '').match(/كرتون\S*\s*=\s*([\d.]+)/);
+            return m ? parseFloat(m[1]) : (parseFloat(item && item.packageSize) || 1);
+        }
+        function cartonSizeOf(idx) {
+            const el = document.getElementById(`cartonsize-${idx}`);
+            const v = el ? parseFloat(el.value) : NaN;
+            return (isFinite(v) && v > 0) ? v : cartonDefaultSize(inventoryData[idx]);
+        }
+        function sumKs(idx, ks) { return ks.reduce((t, k) => t + evaluateExpression((document.getElementById(`input${k}-${idx}`) || {}).value), 0); }
+
         // ─── HELPERS ───
         function evaluateExpression(expr) {
             if (!expr || expr.trim() === '') return 0;
@@ -148,7 +171,7 @@ function lockEditAgain() {
                         const rid = 'sec' + index;
                         secBtns = `<span class="sec-actions"><button class="sec-btn sec-btn-xlsx" onclick="exportRangeXLSX('${rid}', '${secLabel.replace(/'/g, "\\'")}', ${index}, ${secEnd})">📊 Excel</button><button class="sec-btn sec-btn-csv" onclick="exportRangeCSV('${rid}', '${secLabel.replace(/'/g, "\\'")}', ${index}, ${secEnd})">📥 CSV</button></span>`;
                     }
-                    sr.innerHTML = `<td colspan="18"><span class="sec-label">${secLabel}</span>${secBtns}</td>`;
+                    sr.innerHTML = `<td colspan="20"><span class="sec-label">${secLabel}</span>${secBtns}</td>`;
                     tbody.appendChild(sr);
                 }
                 const row = document.createElement('tr');
@@ -180,10 +203,12 @@ function lockEditAgain() {
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input2-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input3-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input4-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
+<td><input type="text" inputmode="decimal" autocomplete="off" id="input9-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider gap-col"><select hidden id="multiplier-${index}" onchange="calculateRow(${index})" ${disabled}>${pkgOpts}</select></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input5-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input6-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input7-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
+<td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input10-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input8-${index}" class="negative-allowed" oninput="onExprInput(this, ${index})" placeholder="-0"></td>
 <td class="section-divider">
   <div class="multiplier-box">
@@ -192,7 +217,8 @@ function lockEditAgain() {
   </div>
 </td>
 <td class="section-divider"><span class="sku-display">${item.sku}</span>${badge}</td>
-<td class="section-divider"><span style="font-weight:700;color:#90a4ae">${item.unit}</span></td>`;
+<td class="section-divider"><span style="font-weight:700;color:#90a4ae">${item.unit}</span></td>
+<td class="carton-td"><div class="carton-cell"><input type="text" inputmode="decimal" autocomplete="off" id="input11-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0" title="عدد الكراتين"><span class="carton-x">×</span><input type="number" inputmode="decimal" class="carton-size" id="cartonsize-${index}" value="${cartonDefaultSize(item)}" min="0" step="any" oninput="calculateRow(${index})" title="حجم الكرتونة (بنفس وحدة الطرد)"></div></td>`;
                 tbody.appendChild(row);
             });
             originalRows = Array.from(tbody.children);
@@ -201,7 +227,7 @@ function lockEditAgain() {
             loadSavedData();
             inventoryData.forEach((_, i) => {
                 updateBatchDisplay(i);
-                ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                INPUT_NAMES.forEach(n => {
                     const el = document.getElementById(`${n}-${i}`);
                     if (el && el.value) el.title = el.value;
                     if (el && cellHasValue(el)) lockExprCell(el);
@@ -222,11 +248,14 @@ function lockEditAgain() {
             const input6 = evaluateExpression(document.getElementById(`input6-${index}`).value);
             const input7 = evaluateExpression(document.getElementById(`input7-${index}`).value);
             const input8 = evaluateExpression(document.getElementById(`input8-${index}`).value);
+            const input9 = evaluateExpression(document.getElementById(`input9-${index}`).value);
+            const input10 = evaluateExpression(document.getElementById(`input10-${index}`).value);
+            const cartonCnt = evaluateExpression(document.getElementById(`input11-${index}`).value);
             const secondOp = document.getElementById(`secondOp-${index}`).value;
             const secondVal = parseFloat(document.getElementById(`secondVal-${index}`).value) || 1;
             const bf = getBatchFactor(index);
-            const firstSection = (input1 + input2 + input3 + input4) * packageSize;
-            let secondSection = input5 + input6 + input7 + input8;
+            const firstSection = (input1 + input2 + input3 + input4 + input9) * packageSize + cartonCnt * cartonSizeOf(index);
+            let secondSection = input5 + input6 + input7 + input8 + input10;
             // إذا كان للصنف معامل باتش: نتجاهل ÷/× المعامل القديم لتفادي التحويل المزدوج
             if (!bf) secondSection = secondOp === '*' ? secondSection * secondVal : (secondVal !== 0 ? secondSection / secondVal : 0);
             let total = firstSection + secondSection;
@@ -326,18 +355,11 @@ function lockEditAgain() {
                     matrixTotal += qty;
                     if (systemData[item.sku.toLowerCase()] !== undefined) matrixDiff += qty - systemData[item.sku.toLowerCase()];
                     // Boxes: first 3 inputs only (input1+input2+input3) / 24 boxes
-                    const in1 = evaluateExpression(document.getElementById(`input1-${i}`).value);
-                    const in2 = evaluateExpression(document.getElementById(`input2-${i}`).value);
-                    const in3 = evaluateExpression(document.getElementById(`input3-${i}`).value);
-                    const in4 = evaluateExpression(document.getElementById(`input4-${i}`).value);
-                    matrixBoxes += (in1 + in2 + in3 + in4);
+                    matrixBoxes += sumKs(i, PKG_KS);
                 } else if (item.category === 'water') {
                     waterTotal += qty;
                     if (systemData[item.sku.toLowerCase()] !== undefined) waterDiff += qty - systemData[item.sku.toLowerCase()];
-                    waterBoxes += evaluateExpression(document.getElementById(`input1-${i}`).value)
-                        + evaluateExpression(document.getElementById(`input2-${i}`).value)
-                        + evaluateExpression(document.getElementById(`input3-${i}`).value)
-                        + evaluateExpression(document.getElementById(`input4-${i}`).value);
+                    waterBoxes += sumKs(i, PKG_KS);
                 }
             });
             const mDE = document.getElementById('matrixDiff');
@@ -438,7 +460,7 @@ function lockEditAgain() {
                     this.select(); if (firstVisible) {
                         setTimeout(() => {
                             const idx = parseInt(firstVisible.dataset.index);
-                            const cols = ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'];
+                            const cols = INPUT_NAMES;
                             let target = null;
                             for (const col of cols) {
                                 const el = document.getElementById(`${col}-${idx}`);
@@ -467,8 +489,8 @@ function lockEditAgain() {
                     let targetId = null;
                     if (e.key === 'ArrowDown') { targetId = `${colName}-${row + 1}`; e.preventDefault(); }
                     else if (e.key === 'ArrowUp') { targetId = `${colName}-${row - 1}`; e.preventDefault(); }
-                    else if (e.key === 'ArrowLeft') { const cn = parseInt(colName.replace('input', '')); if (cn < 6) targetId = `input${cn + 1}-${row}`; e.preventDefault(); }
-                    else if (e.key === 'ArrowRight') { const cn = parseInt(colName.replace('input', '')); if (cn > 1) targetId = `input${cn - 1}-${row}`; e.preventDefault(); }
+                    else if (e.key === 'ArrowLeft') { const p = NAV_KS.indexOf(parseInt(colName.replace('input', ''))); if (p >= 0 && p < NAV_KS.length - 1) targetId = `input${NAV_KS[p + 1]}-${row}`; e.preventDefault(); }
+                    else if (e.key === 'ArrowRight') { const p = NAV_KS.indexOf(parseInt(colName.replace('input', ''))); if (p > 0) targetId = `input${NAV_KS[p - 1]}-${row}`; e.preventDefault(); }
                     if (targetId) { const next = document.getElementById(targetId); if (next) { next.focus(); next.select(); } }
                 });
             });
@@ -787,6 +809,10 @@ function lockEditAgain() {
                     input6: document.getElementById(`input6-${i}`).value,
                     input7: document.getElementById(`input7-${i}`).value,
                     input8: document.getElementById(`input8-${i}`).value,
+                    input9: document.getElementById(`input9-${i}`).value,
+                    input10: document.getElementById(`input10-${i}`).value,
+                    input11: document.getElementById(`input11-${i}`).value,
+                    cartonSize: document.getElementById(`cartonsize-${i}`).value,
                     minVal: minValues[i]
                 };
             });
@@ -820,11 +846,11 @@ function lockEditAgain() {
                     if (!item.isFixed) {
                         // حجم طرد قديم انشال من data.js (oldPackageSizes): بيتبدّل بالجديد بس لما خانات الطرود فاضية،
                         // عشان ما يتغيّر معنى أي رقم مدخل على أساس الحجم القديم
-                        const pkgEmpty = !['input1', 'input2', 'input3', 'input4'].some(n => String(entry[n] || '').trim());
+                        const pkgEmpty = !PKG_KS.map(k => 'input' + k).some(n => String(entry[n] || '').trim());
                         const oldPkg = item.oldPackageSizes && item.oldPackageSizes.includes(parseFloat(entry.packageSize)) && pkgEmpty;
                         if (pkg) pkg.value = oldPkg ? item.packageSize : (entry.packageSize || item.packageSize);
                         if (mul) mul.value = oldPkg ? item.packageSize : (entry.multiplier || item.packageSize);
-                        const unitEmpty = !['input5', 'input6', 'input7', 'input8'].some(n => String(entry[n] || '').trim());
+                        const unitEmpty = !UNIT_KS.map(k => 'input' + k).some(n => String(entry[n] || '').trim());
                         const oldSec = item.oldSecondVals && item.oldSecondVals.includes(parseFloat(entry.secondVal)) && unitEmpty;
                         if (sop) sop.value = oldSec ? item.secondOp : (entry.secondOp || '*');
                         if (sva) sva.value = oldSec ? item.secondVal : (entry.secondVal || 1);
@@ -837,10 +863,12 @@ function lockEditAgain() {
                         entry.input4 = '';
                         entry.input7 = '';
                     }
-                    ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                    INPUT_NAMES.forEach(n => {
                         const el = document.getElementById(`${n}-${i}`);
                         if (el) el.value = entry[n] || '';
                     });
+                    const csEl = document.getElementById(`cartonsize-${i}`);
+                    if (csEl) csEl.value = (entry.cartonSize !== undefined && entry.cartonSize !== '') ? entry.cartonSize : cartonDefaultSize(item);
                     if (entry.minVal !== undefined) {
                         minValues[i] = parseFloat(entry.minVal) || 0;
                         const mel = document.getElementById(`min-${i}`);
@@ -981,7 +1009,7 @@ function lockEditAgain() {
 
                 // نفضّي الجدول أول: الأصناف اللي مش موجودة بنسخة السحابة كانت تضل بقيمها القديمة، فيبين إنه الاسترجاع ما اشتغل
                 inventoryData.forEach((_, i) => {
-                    ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                    INPUT_NAMES.forEach(n => {
                         const el = document.getElementById(`${n}-${i}`);
                         if (el) { el.value = ''; el.title = ''; el.readOnly = false; el.classList.remove('cell-locked'); }
                     });
@@ -990,7 +1018,7 @@ function lockEditAgain() {
                 localStorage.setItem(window.LS_KEY, JSON.stringify(cp));
                 loadSavedData();
                 inventoryData.forEach((_, i) => {
-                    ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                    INPUT_NAMES.forEach(n => {
                         const el = document.getElementById(`${n}-${i}`);
                         if (el && el.value) el.title = el.value;
                         if (el && cellHasValue(el)) lockExprCell(el);
@@ -1084,9 +1112,10 @@ function lockEditAgain() {
                 document.getElementById(`multiplier-${i}`).value = inventoryData[i].packageSize;
                 document.getElementById(`secondOp-${i}`).value = inventoryData[i].secondOp;
                 document.getElementById(`secondVal-${i}`).value = inventoryData[i].secondVal;
-                ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => { const el = document.getElementById(`${n}-${i}`); el.value = ''; el.readOnly = false; el.classList.remove('cell-locked'); });
+                INPUT_NAMES.forEach(n => { const el = document.getElementById(`${n}-${i}`); el.value = ''; el.readOnly = false; el.classList.remove('cell-locked'); });
                 minValues[i] = 0;
                 document.getElementById(`min-${i}`).value = '';
+                const csr = document.getElementById(`cartonsize-${i}`); if (csr) csr.value = cartonDefaultSize(inventoryData[i]);
                 calculateRow(i);
             });
             batchFactors = Object.assign({}, batchDefaults);
@@ -1150,9 +1179,13 @@ function lockEditAgain() {
                     input6: document.getElementById(`input6-${i}`).value,
                     input7: document.getElementById(`input7-${i}`).value,
                     input8: document.getElementById(`input8-${i}`).value,
+                    input9: document.getElementById(`input9-${i}`).value,
+                    input10: document.getElementById(`input10-${i}`).value,
+                    input11: document.getElementById(`input11-${i}`).value,
+                    cartonSize: document.getElementById(`cartonsize-${i}`).value,
                     minVal: minValues[i]
                 };
-                if (['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].some(n => entry[n] !== '')) hasAnyValue = true;
+                if (INPUT_NAMES.some(n => entry[n] !== '')) hasAnyValue = true;
                 data[key] = entry;
             });
             return { data, hasAnyValue };
@@ -1205,12 +1238,16 @@ function lockEditAgain() {
             const input6 = evaluateExpression(entry.input6);
             const input7 = evaluateExpression(entry.input7);
             const input8 = evaluateExpression(entry.input8);
+            const input9 = evaluateExpression(entry.input9);
+            const input10 = evaluateExpression(entry.input10);
+            const cartonSz = parseFloat(entry.cartonSize);
+            const cartonCnt = evaluateExpression(entry.input11) * ((isFinite(cartonSz) && cartonSz > 0) ? cartonSz : cartonDefaultSize(item));
             const secondOp = entry.secondOp || '*';
             const secondVal = parseFloat(entry.secondVal) || 1;
             const bfRaw = snapBatchFactors ? parseFloat(lookupByItem(snapBatchFactors, item)) : NaN;
             const bf = (isFinite(bfRaw) && bfRaw > 0) ? bfRaw : 0;
-            const firstSection = (input1 + input2 + input3 + input4) * packageSize;
-            let secondSection = input5 + input6 + input7 + input8;
+            const firstSection = (input1 + input2 + input3 + input4 + input9) * packageSize + cartonCnt;
+            let secondSection = input5 + input6 + input7 + input8 + input10;
             if (!bf) secondSection = secondOp === '*' ? secondSection * secondVal : (secondVal !== 0 ? secondSection / secondVal : 0);
             let total = firstSection + secondSection;
             if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
@@ -1641,13 +1678,14 @@ function lockEditAgain() {
             const pkgEl = document.getElementById(`package-${idx}`);
             const packageSize = pkgEl ? (parseFloat(pkgEl.value) || 1) : (parseFloat(item.packageSize) || 1);
             let total = 0;
-            for (let k = 1; k <= 8; k++) {
+            for (const k of ROW_KS) {
                 const el = document.getElementById(`input${k}-${idx}`);
                 if (!el) continue;
                 const v = evaluateExpression(el.value);
                 if (!isFinite(v)) continue;
-                total += (k <= 4) ? v * packageSize : v;
+                total += PKG_KS.includes(k) ? v * packageSize : v;
             }
+            total += evaluateExpression((document.getElementById(`input${CARTON_K}-${idx}`) || {}).value) * cartonSizeOf(idx);
             // نفس قاعدة المحرك: الإدخال بالكيلو/اللتر لهذه الوحدات
             if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
             return total ? parseFloat(total.toFixed(5)) : '';
@@ -1791,7 +1829,7 @@ function lockEditAgain() {
             const prio = (typeof diffPhotoPriority !== 'undefined' ? diffPhotoPriority : []).map(s => s.toLowerCase());
             const always = (typeof diffAlwaysShow !== 'undefined' ? diffAlwaysShow : []).map(s => s.toLowerCase());
             const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', 'باتش': 'باتش', Batch: 'باتش' };
-            const top = [], rest = [], bySku = {};
+            const top = [], rest = [], bySku = {}, zeroRows = [];
             let zero = 0, noSys = 0;
             inventoryData.forEach((it, i) => {
                 const sys = systemData[it.sku.toLowerCase()];
@@ -1800,7 +1838,7 @@ function lockEditAgain() {
                 const diff = qty - sys;
                 const row = { name: it.name, diff, unit: UNIT_AR[resultUnitOf(i)] || resultUnitOf(i) };
                 bySku[it.sku.toLowerCase()] = row;
-                if (Math.abs(diff) < 0.005) { zero++; return; }
+                if (Math.abs(diff) < 0.005) { zero++; if (!always.includes(it.sku.toLowerCase()) && isItemTouched(i)) zeroRows.push(row); return; }
                 if (always.includes(it.sku.toLowerCase())) return; // بتطلع بقسم الصحون تحت
                 (prio.includes(it.sku.toLowerCase()) || it.category === 'matrix' || it.category === 'water' ? top : rest).push(row);
             });
@@ -1816,7 +1854,7 @@ function lockEditAgain() {
             top.sort(byAbs); rest.sort(byAbs);
             if (!top.length && !rest.length && !dishes.length) { showToast('✅ ما في ولا فرق — كل الأصناف متطابقة', 'success'); return null; }
             const diffCount = top.length + rest.length + dishes.filter(r => Math.abs(r.diff) >= 0.005).length;
-            return { top, rest, zero, noSys, pairs, dishes, diffCount };
+            return { top, rest, zero, noSys, pairs, dishes, diffCount, zeroRows };
         }
         const DIFF_SECTIONS = ['🧃 التعبئة والإنتاج والماتركس', '📦 باقي المواد'];
         const DISHES_TITLE = '🍽️ الصحون والعلب — كلها حتى اللي فرقها 0';
@@ -1891,7 +1929,12 @@ function lockEditAgain() {
             const foot = [`${d.diffCount} صنف فيه فرق`, `${d.zero} صنف بدون فرق`];
             if (d.noSys) foot.push(`${d.noSys} صنف ما إله رصيد بالنظام`);
             lines.push('', foot.join(' · '));
-            lines.push(...oddWhatsAppLines()); // آخر الرسالة: الأرقام غير المنطقية
+            lines.push(...oddWhatsAppLines()); // الأرقام غير المنطقية
+            // آخر الرسالة: الأصناف اللي انعدّت وما فيها فروقات
+            if (d.zeroRows.length) {
+                lines.push('', `*✅ بدون فروقات (${d.zeroRows.length})*`);
+                d.zeroRows.forEach(r => lines.push(`${RLM}${r.name} ✅`));
+            }
             sendWhatsApp(lines.join('\n'), SUPERVISOR_WHATSAPP, 'الفروق للسوبر فايزر');
         }
         // ═══════════ 🚩 الأرقام غير المنطقية — تنبيه لأخطاء الإدخال (كيلو بدل غرام، فاتورة غلط، فاصلة بمكان غلط...) ═══════════
@@ -1902,7 +1945,7 @@ function lockEditAgain() {
         function loadOddCfg() { try { return Object.assign({}, ODD_DEFAULTS, JSON.parse(localStorage.getItem(ODD_LS_KEY)) || {}); } catch (e) { return Object.assign({}, ODD_DEFAULTS); } }
         function saveOddCfg(c) { try { localStorage.setItem(ODD_LS_KEY, JSON.stringify(c)); } catch (e) {} }
         function isItemTouched(i) {
-            return ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].some(n => {
+            return INPUT_NAMES.some(n => {
                 const el = document.getElementById(`${n}-${i}`); return el && String(el.value || '').trim() !== '';
             });
         }
@@ -2148,7 +2191,7 @@ function lockEditAgain() {
                 const now = Date.now();
                 if (now - lastZeroTap < 500) {
                     lastZeroTap = 0;
-                    const cm = opBarTarget.id.match(/^cinput(\d)-(\d+)$/);
+                    const cm = opBarTarget.id.match(/^cinput(\d+)-(\d+)$/);
                     if (cm) unlockCardCell(parseInt(cm[1]), parseInt(cm[2]));
                     else if (opBarTarget.id.indexOf('batchf-') === 0) unlockFactor(opBarTarget);
                     else unlockInput(opBarTarget);
@@ -2302,7 +2345,7 @@ function lockEditAgain() {
         function commitCell(el) {
             const fromCard = el && el.id && el.id.indexOf('cinput') === 0;
             if (fromCard) {
-                const m = el.id.match(/^cinput(\d)-(\d+)$/);
+                const m = el.id.match(/^cinput(\d+)-(\d+)$/);
                 if (m) lockCardCell(parseInt(m[1]), parseInt(m[2]));
             } else if (el) lockInput(el);
             const bar = document.getElementById('opBar');
@@ -2325,14 +2368,15 @@ function lockEditAgain() {
                 setTimeout(() => {
                     if (Date.now() - dblGuard < 400) return; // كان دبل كليك
                     if (!el.readOnly) return;
-                    const m = el.id.match(/^input(\d)-(\d+)$/);
+                    const m = el.id.match(/^input(\d+)-(\d+)$/);
                     if (!m) return;
                     const idx = m[2];
-                    for (let k = parseInt(m[1]) + 1; k <= 8; k++) {
-                        const nxt = document.getElementById(`input${k}-${idx}`);
+                    const pos = NAV_KS.indexOf(parseInt(m[1]));
+                    for (let p = pos + 1; p < NAV_KS.length; p++) {
+                        const nxt = document.getElementById(`input${NAV_KS[p]}-${idx}`);
                         if (nxt && !nxt.readOnly) { nxt.focus(); return; }
                     }
-                    for (let k = 1; k <= 8; k++) {
+                    for (const k of ROW_KS) {
                         const nxt = document.getElementById(`input${k}-${idx}`);
                         if (nxt && !nxt.readOnly) { nxt.focus(); return; }
                     }
@@ -2446,7 +2490,7 @@ function lockEditAgain() {
             const now = Date.now();
             if (now - lastZeroKey < 500) {
                 lastZeroKey = 0;
-                const cm = el.id.match(/^cinput(\d)-(\d+)$/);
+                const cm = el.id.match(/^cinput(\d+)-(\d+)$/);
                 if (cm) unlockCardCell(parseInt(cm[1]), parseInt(cm[2]));
                 else if (el.id.indexOf('batchf-') === 0) unlockFactor(el);
                 else unlockInput(el);
@@ -2490,20 +2534,21 @@ function lockEditAgain() {
         // زر طرد/حبة: يعتمد الخانة الحالية (مثل إنتر) ثم يقفز لأول خانة فارغة أو صفر بالمجموعة المطلوبة بنفس الصف
         // طرد = الخانات 1-4 (تُضرب بحجم الطرد) ، حبة = الخانات 5-8
         function goToGroupCell(startN) {
+            const ks = startN === 1 ? PKG_KS : UNIT_KS;
             const cur = opBarTarget;
             if (!cur) return;
             // داخل بطاقة: تنقّل بين مرايا cinput لنفس الصنف
             if (cur.id.indexOf('cinput') === 0) {
-                const m = cur.id.match(/^cinput(\d)-(\d+)$/);
+                const m = cur.id.match(/^cinput(\d+)-(\d+)$/);
                 if (!m) return;
                 const idx = m[2];
                 if (!cur.readOnly && typeof cellHasValue === 'function' && cellHasValue(cur)) lockCardCell(parseInt(m[1]), parseInt(idx));
                 let t = null;
-                for (let k = startN; k < startN + 4; k++) {
+                for (const k of ks) {
                     const el = document.getElementById(`cinput${k}-${idx}`);
                     if (el && !el.readOnly && !cellHasValue(el)) { t = el; break; }
                 }
-                if (!t) for (let k = startN; k < startN + 4; k++) {
+                if (!t) for (const k of ks) {
                     const el = document.getElementById(`cinput${k}-${idx}`);
                     if (el && !el.readOnly) { t = el; break; }
                 }
@@ -2515,12 +2560,12 @@ function lockEditAgain() {
             const idx = row.dataset.index;
             if (cur.id.indexOf('input') === 0) lockInput(cur); // مثل إنتر: يقفل إن كانت فيها قيمة
             let target = null;
-            for (let k = startN; k < startN + 4; k++) {
+            for (const k of ks) {
                 const el = document.getElementById(`input${k}-${idx}`);
                 if (el && !el.readOnly && !cellHasValue(el)) { target = el; break; } // فارغة أو صفر
             }
             if (!target) {
-                for (let k = startN; k < startN + 4; k++) {
+                for (const k of ks) {
                     const el = document.getElementById(`input${k}-${idx}`);
                     if (el && !el.readOnly) { target = el; break; } // وإلا أول غير مقفلة
                 }
@@ -2646,7 +2691,7 @@ function lockEditAgain() {
         // ═══════════ 📭 المواد اللي لسا ما اتعد إطلاقاً ═══════════
         // "لم تُعد" = الخانات الثمانية كلها فارغة تماماً (حتى صفر مقصود يُعتبر عدّ فعلي، فلا يظهر هون)
         function isItemUncounted(idx) {
-            for (let k = 1; k <= 8; k++) {
+            for (const k of ALL_KS) {
                 const el = document.getElementById(`input${k}-${idx}`);
                 if (el && String(el.value || '').trim() !== '') return false;
             }
@@ -2829,14 +2874,14 @@ function lockEditAgain() {
             panel.dataset.type = type;
         }
         function groupFirstAvailable(index, type) {
-            const startN = type === 'pkg' ? 1 : 5;
+            const ks = type === 'pkg' ? PKG_KS : UNIT_KS;
             let target = null;
-            for (let k = startN; k < startN + 4; k++) {
+            for (const k of ks) {
                 const el = document.getElementById(`input${k}-${index}`);
                 if (el && !el.readOnly && !cellHasValue(el)) { target = el; break; }
             }
             if (!target) {
-                for (let k = startN; k < startN + 4; k++) {
+                for (const k of ks) {
                     const el = document.getElementById(`input${k}-${index}`);
                     if (el && !el.readOnly) { target = el; break; }
                 }
@@ -3078,6 +3123,19 @@ function lockEditAgain() {
 
         // ═══════════ 🗂️ تبويب البطاقات — مرايا متزامنة مع محرك الجدول نفسه ═══════════
         let cardIdx = null;
+        // كبسة وحدة: تمسح البحث وتحط المؤشر فيه مباشرة (جاهز لصنف جديد)
+        function cardSearchClear() {
+            const ci = document.getElementById('cardSearchInput');
+            if (!ci) return;
+            ci.value = '';
+            ci.readOnly = false;
+            cardSearchLive();
+            const bar = document.getElementById('opBar');
+            if (bar) bar.classList.remove('show');
+            opBarTarget = null;
+            if (typeof restoreTempInputModes === 'function') restoreTempInputModes();
+            ci.focus();
+        }
         function cardSearchEnter(e) {
             if (e.key !== 'Enter') return;
             e.preventDefault();
@@ -3102,9 +3160,9 @@ function lockEditAgain() {
                 : '<div class="bc-empty">لا نتائج</div>';
         }
         // يبني صفاً من مرايا cinput لخلايا الجدول [from..to] لصنف idx — تُستخدم بالبطاقة المفردة وبالشبكة
-        function buildMirrorRow(row, idx, from, to) {
+        function buildMirrorRow(row, idx, ks) {
             row.innerHTML = '';
-            for (let k = from; k <= to; k++) {
+            for (const k of ks) {
                 const src = document.getElementById(`input${k}-${idx}`);
                 const mi = document.createElement('input');
                 mi.type = 'text'; mi.autocomplete = 'off';
@@ -3171,7 +3229,7 @@ function lockEditAgain() {
             gv.appendChild(frag);
             shown.forEach(i => {
                 const holder = document.getElementById('gcardInputs-' + i);
-                if (holder) buildMirrorRow(holder, i, 1, 4);
+                if (holder) buildMirrorRow(holder, i, PKG_KS);
                 refreshCardResults(i);
             });
             gv.querySelectorAll('.gcard-head').forEach(h => {
@@ -3204,23 +3262,34 @@ function lockEditAgain() {
             document.getElementById('icardUnit').textContent = item.unit;
             const pkgRow = document.getElementById('icardPkgRow');
             const unitRow = document.getElementById('icardUnitRow');
-            buildMirrorRow(pkgRow, idx, 1, 4);
-            buildMirrorRow(unitRow, idx, 5, 8);
+            buildMirrorRow(pkgRow, idx, PKG_KS);
+            buildMirrorRow(unitRow, idx, UNIT_KS);
+            buildMirrorRow(document.getElementById('icardCartonRow'), idx, [CARTON_K]);
+            const csz = document.getElementById('icardCartonSize');
+            if (csz) csz.value = cartonSizeOf(idx);
             refreshCardResults(idx);
             if (focusFirstEmpty) {
                 let target = null;
-                for (let k = 1; k <= 8; k++) {
+                for (const k of ROW_KS) {
                     const el = document.getElementById(`cinput${k}-${idx}`);
                     if (el && !el.readOnly && !el.value) { target = el; break; }
                 }
                 if (!target) { // كل الخلايا معبأة أو مقفلة: أول خلية غير مقفلة على الأقل
-                    for (let k = 1; k <= 8; k++) {
+                    for (const k of ROW_KS) {
                         const el = document.getElementById(`cinput${k}-${idx}`);
                         if (el && !el.readOnly) { target = el; break; }
                     }
                 }
                 if (target) openPadFor(target);
             }
+        }
+        function syncCardCartonSize(el) {
+            if (cardIdx === null || cardIdx === undefined) return;
+            const src = document.getElementById(`cartonsize-${cardIdx}`);
+            if (!src) return;
+            src.value = el.value;
+            calculateRow(cardIdx);
+            refreshCardResults(cardIdx);
         }
         function syncCardCell(k, idx) {
             const mi = document.getElementById(`cinput${k}-${idx}`);
@@ -3250,7 +3319,7 @@ function lockEditAgain() {
         // بتكتب بنفس خانات الجدول ومن خلال نفس محرك الحساب (onExprInput) — الحسبة نفسها ما بتتغير
         // الإضافة: أول خانة فاضية بالمجموعة، وإذا تعبّوا بتنضاف للخانة الأخيرة بقوس: (2)+(5*4)
         // الحبات: الخانات 5-7 (الخانة 8 بتضل للنقص زي ما هي)
-        const ADD_GROUPS = { pkg: { first: 1, last: 4, label: 'طرود', one: 'طرد' }, unit: { first: 5, last: 7, label: 'حبات', one: 'حبة' } };
+        const ADD_GROUPS = { pkg: { ks: PKG_KS, label: 'طرود', one: 'طرد' }, unit: { ks: ADD_UNIT_KS, label: 'حبات', one: 'حبة' } };
         let addQtyGroup = null;
         const addUndo = {};
         function exprIsValid(v) {
@@ -3350,8 +3419,9 @@ function lockEditAgain() {
             const idx = cardIdx, grp = addQtyGroup, g = ADD_GROUPS[grp];
             const v = sanitizeExprValue(document.getElementById('addQtyInput').value).trim();
             if (!exprIsValid(v) || evaluateExpression(v) === 0) { showToast('اكتب كمية صحيحة (مثلاً 5 أو 5*4)', 'error'); return; }
-            let k = g.first;
-            while (k < g.last && String(srcCell(idx, k).value).trim() !== '') k++;
+            let pos = 0;
+            while (pos < g.ks.length - 1 && String(srcCell(idx, g.ks[pos]).value).trim() !== '') pos++;
+            const k = g.ks[pos];
             const el = srcCell(idx, k);
             const prev = el.value, wasLocked = el.readOnly;
             el.value = String(prev).trim() ? `${asParenList(prev)}+(${v})` : v;
@@ -3376,38 +3446,40 @@ function lockEditAgain() {
         function refreshCardCells(idx) {
             const card = document.getElementById('itemCard');
             if (cardIdx === idx && card && card.style.display !== 'none') {
-                buildMirrorRow(document.getElementById('icardPkgRow'), idx, 1, 4);
-                buildMirrorRow(document.getElementById('icardUnitRow'), idx, 5, 8);
+                buildMirrorRow(document.getElementById('icardPkgRow'), idx, PKG_KS);
+                buildMirrorRow(document.getElementById('icardUnitRow'), idx, UNIT_KS);
+                buildMirrorRow(document.getElementById('icardCartonRow'), idx, [CARTON_K]);
             }
             refreshCardResults(idx);
         }
         function updateCardSums(idx) {
             const fmtN = x => x.toLocaleString('en-US', { maximumFractionDigits: 3 });
-            const line = (from, to, label) => {
+            const line = (ks, label) => {
                 const vals = [];
-                for (let k = from; k <= to; k++) { const v = String(srcCell(idx, k).value).trim(); if (v) vals.push(v); }
+                for (const k of ks) { const v = String(srcCell(idx, k).value).trim(); if (v) vals.push(v); }
                 if (!vals.length) return '';
                 const total = vals.reduce((t, v) => t + evaluateExpression(v), 0);
                 return `${vals.join('  +  ')}  =  ${fmtN(total)} ${label}`;
             };
             const ps = document.getElementById('icardPkgSum'), us = document.getElementById('icardUnitSum');
             const gn = groupNames(idx);
-            if (ps) ps.textContent = line(1, 4, gn.pkg.one);
-            if (us) us.textContent = line(5, 8, gn.unit.one);
+            if (ps) ps.textContent = line(PKG_KS, gn.pkg.one);
+            if (us) us.textContent = line(UNIT_KS, gn.unit.one);
             const ub = document.getElementById('icardUndoBtn');
             if (ub) ub.style.display = (addUndo[idx] && addUndo[idx].length) ? '' : 'none';
         }
         // 🧮 تجميع: الطرود كلها بأول خانة طرد، والحبات كلها بأول خانة حبة — كل قيمة بقوس، والناتج ما بيتغير
-        function mergePlan(idx, from, to) {
+        function mergePlan(idx, ks) {
+            const from = ks[0], to = ks[ks.length - 1];
             const vals = [];
-            for (let k = from; k <= to; k++) { const v = String(srcCell(idx, k).value).trim(); if (v) vals.push({ k, v }); }
+            for (const k of ks) { const v = String(srcCell(idx, k).value).trim(); if (v) vals.push({ k, v }); }
             if (!vals.length || (vals.length === 1 && vals[0].k === from)) return null;
-            return { from, to, vals, expr: vals.map(x => asParenList(x.v)).join('+') };
+            return { from, to, ks, vals, expr: vals.map(x => asParenList(x.v)).join('+') };
         }
         function confirmMerge(idx) {
             if (VIEW_ONLY) return;
             const item = inventoryData[idx];
-            const plans = [mergePlan(idx, 1, 4), mergePlan(idx, 5, 8)].filter(Boolean);
+            const plans = [mergePlan(idx, PKG_KS), mergePlan(idx, UNIT_KS)].filter(Boolean);
             if (!plans.length) { showToast('ما في شي تجمعه بهالصنف', 'error'); return; }
             if (plans.some(p => p.vals.some(x => !exprIsValid(x.v)))) { showToast('في خانة فيها صيغة مش كاملة — صلّحها أول', 'error'); return; }
             const resEl = document.getElementById(`result-${idx}`);
@@ -3415,9 +3487,9 @@ function lockEditAgain() {
             const msg = `تجميع خانات «${item.name}»؟\n\n` + plans.map(p => `${p.from === 1 ? '📦 الطرود' : '🔢 الحبات'} → الخانة الأولى:\n${p.expr}`).join('\n\n') + `\n\nالناتج بيضل ${before}`;
             if (!confirm(msg)) return;
             const snapshot = [];
-            for (let k = 1; k <= 8; k++) { const el = srcCell(idx, k); snapshot.push({ k, v: el.value, l: el.readOnly }); }
+            for (const k of ALL_KS) { const el = srcCell(idx, k); snapshot.push({ k, v: el.value, l: el.readOnly }); }
             plans.forEach(p => {
-                for (let k = p.from; k <= p.to; k++) { const el = srcCell(idx, k); el.value = ''; setCellLocked(el, false); }
+                for (const k of p.ks) { const el = srcCell(idx, k); el.value = ''; setCellLocked(el, false); }
                 const first = srcCell(idx, p.from);
                 first.value = p.expr;
                 setCellLocked(first, true);
@@ -3485,7 +3557,7 @@ function lockEditAgain() {
             const now = Date.now();
             if (lastCardTapEl === el && now - lastCardTapT < 500 && el.readOnly) {
                 e.preventDefault();
-                const m = el.id.match(/^cinput(\d)-(\d+)$/);
+                const m = el.id.match(/^cinput(\d+)-(\d+)$/);
                 if (m) unlockCardCell(parseInt(m[1]), parseInt(m[2]));
                 lastCardTapEl = null;
                 return;
@@ -3547,7 +3619,7 @@ function lockEditAgain() {
             // عند تفعيل اللوحة: inputmode="none" يمنع كيبورد الهاتف (أندرويد/آيفون) ويبقي مؤشر الكتابة
             const mode = numpadEnabled() ? 'none' : 'decimal';
             for (let i = 0; i < inventoryData.length; i++)
-                for (let n = 1; n <= 8; n++) {
+                for (const n of ALL_KS) {
                     const el = document.getElementById(`input${n}-${i}`);
                     if (el) el.setAttribute('inputmode', mode);
                 }
@@ -3691,6 +3763,8 @@ function lockEditAgain() {
         const shop = document.getElementById('shopTab');
         const cards = document.getElementById('cardsTab');
         const history = document.getElementById('historyTab');
+        const transfer = document.getElementById('transferTab');
+        if (transfer) transfer.style.display = which === 'transfer' ? '' : 'none';
         if (inv) inv.style.display = which === 'inv' ? '' : 'none';
         if (shop) shop.style.display = which === 'shop' ? '' : 'none';
         if (cards) cards.style.display = which === 'cards' ? '' : 'none';
@@ -3698,7 +3772,7 @@ function lockEditAgain() {
         const mi = document.getElementById('mtab-inv'), ms = document.getElementById('mtab-shop');
         if (mi) mi.classList.toggle('active', which === 'inv');
         if (ms) ms.classList.toggle('active', which === 'shop');
-        ['bn-cards', 'bn-inv', 'bn-shop', 'bn-history'].forEach(id => {
+        ['bn-cards', 'bn-inv', 'bn-shop', 'bn-history', 'bn-transfer'].forEach(id => {
             const b = document.getElementById(id);
             if (b) b.classList.toggle('active', id === 'bn-' + which);
         });
@@ -3706,6 +3780,7 @@ function lockEditAgain() {
         if (which === 'shop' && window.refreshShopTab) window.refreshShopTab();
         if (which === 'cards') { const ci = document.getElementById('cardSearchInput'); if (ci) setTimeout(() => { if (document.getElementById('itemCard').style.display === 'none') ci.focus(); }, 60); }
         if (which === 'history') renderHistoryTab();
+        if (which === 'transfer' && window.renderTransferTab) window.renderTransferTab(true);
     }
     function navSearch() {
         const cardsVisible = document.getElementById('cardsTab') && document.getElementById('cardsTab').style.display !== 'none';

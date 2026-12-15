@@ -123,14 +123,17 @@
                         <th style="width:62px">2</th>
                         <th style="width:62px">3</th>
                         <th style="width:62px">4</th>
+                        <th style="width:62px">5</th>
                         <th class="gap-head" style="width:44px">فاصل</th>
-                        <th class="section-divider-head" style="width:62px">5</th>
                         <th class="section-divider-head" style="width:62px">6</th>
                         <th class="section-divider-head" style="width:62px">7</th>
-                        <th class="section-divider-head" style="width:62px">8 (-)</th>
+                        <th class="section-divider-head" style="width:62px">8</th>
+                        <th class="section-divider-head" style="width:62px">9</th>
+                        <th class="section-divider-head" style="width:62px">10 (-)</th>
                         <th class="section-divider-head" style="width:90px">÷/× المعامل</th>
                         <th class="section-divider-head" style="width:110px">SKU</th>
                         <th class="section-divider-head" style="width:60px">وحدة</th>
+                        <th class="th-carton" style="width:130px">📫 كرتونة</th>
                     </tr>
                 </thead>
                 <tbody id="tableBody"></tbody>
@@ -423,6 +426,7 @@
         <div class="card-search-wrap">
             <input type="text" id="cardSearchInput" placeholder="🔍 ابحث عن الصنف..." oninput="cardSearchLive()" onkeydown="cardSearchEnter(event)">
             <button type="button" class="mic-btn" onclick="startVoiceSearch()" title="بحث صوتي">🎤</button>
+            <button type="button" class="card-clear-btn" id="cardClearBtn" onclick="cardSearchClear()" title="امسح البحث وابدأ من جديد">✖</button>
             <button type="button" class="grid-toggle-btn" id="cardViewToggle" onclick="toggleCardViewMode()">🔲 عرض شبكي</button>
         </div>
         <div id="cardSearchResults"></div>
@@ -435,6 +439,8 @@
             <div class="icard-grouplabel">🔢 <span id="icardUnitTitle">الحبات</span> <span id="icardUnitInfo"></span><button type="button" class="icard-add-btn" id="icardAddUnitBtn" onclick="openAddQty('unit')">➕ حبة</button></div>
             <div class="icard-row" id="icardUnitRow"></div>
             <div class="icard-sumline" id="icardUnitSum"></div>
+            <div class="icard-grouplabel icard-carton-label">📫 <span>الكرتونة — مربع لحاله</span> <span class="icard-carton-size">× <input type="number" inputmode="decimal" id="icardCartonSize" min="0" step="any" oninput="syncCardCartonSize(this)" title="حجم الكرتونة (بنفس وحدة الطرد)"></span></div>
+            <div class="icard-row icard-row-carton" id="icardCartonRow"></div>
             <div class="icard-actions">
                 <button type="button" id="icardUndoBtn" style="display:none" onclick="undoLastAdd()">↩️ تراجع عن آخر إضافة</button>
                 <button type="button" onclick="confirmMergeCard()">🧮 تجميع</button>
@@ -470,6 +476,15 @@
         </div>
     </div>
 
+    <!-- ═══════════ تبويب نقل الصحون والتعبئة (الجاردنز) ═══════════ -->
+    <div id="transferTab" class="trf-wrap" style="display:none">
+        <div class="trf-title">🚚 تحويل الصحون والتعبئة</div>
+        <div class="trf-panel trf-note" id="trfNote"></div>
+        <div class="trf-panel trf-rule" id="trfRule"></div>
+        <div id="trfItems"></div>
+        <button class="trf-dl" id="trfDl" disabled onclick="downloadTransferCsv()">📥 تنزيل ملف التحويل لفوديكس</button>
+    </div>
+
     <!-- ═══════════ تبويب الجرودات السابقة ═══════════ -->
     <div id="historyTab" class="history-tab-wrap" style="display:none">
         <div class="search-box" style="margin-bottom:12px">
@@ -489,11 +504,10 @@
     <!-- ═══════════ الشريط السفلي ═══════════ -->
     <nav class="bottom-nav" id="bottomNav">
         <button onclick="navSearch()" id="bn-search"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.6-4.6"/></svg></i><b class="bn-lbl">بحث</b></button>
-        <button onclick="openScanner('search')" id="bn-scan"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8V6a2.5 2.5 0 0 1 2.5-2.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2"/><path d="M7 12h10"/></svg></i><b class="bn-lbl">مسح</b></button>
         <button onclick="switchMainTab('cards')" id="bn-cards"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="13" height="13.5" rx="2.5"/><path d="M8 3.5h9.5A3 3 0 0 1 20.5 6.5V16"/></svg></i><b class="bn-lbl">بطاقات</b></button>
         <button onclick="switchMainTab('inv')" id="bn-inv"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="16" rx="2.5"/><path d="M9 3.5h6v2.5H9z"/><path d="M8.5 11h7M8.5 15h4.5"/></svg></i><b class="bn-lbl">الجرد</b></button>
         <button onclick="switchMainTab('shop')" id="bn-shop"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3.5h2.6l2.3 11a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.5-1.2l1.6-6.6H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg></i><b class="bn-lbl">المشتريات</b></button>
-        <button onclick="switchMainTab('history')" id="bn-history"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V11M12 20.5V4.5M19 20.5V14"/></svg></i><b class="bn-lbl">الجرودات</b></button>
+        <button onclick="switchMainTab('transfer')" id="bn-transfer" style="display:none"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h11v9h-11z"/><path d="M14.5 10.5h3.2l2.8 2.8v3.2h-6"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></i><b class="bn-lbl">نقل الصحون</b></button>
         <button onclick="toggleMoreMenu()" id="bn-more"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6" class="f"/><circle cx="12" cy="12" r="1.6" class="f"/><circle cx="18.5" cy="12" r="1.6" class="f"/></svg></i><b class="bn-lbl">المزيد</b></button>
     </nav>
 
@@ -504,6 +518,7 @@
         <button onclick="toggleMoreMenu(); openUncountedModal()">📭 اللي لسا ما اتعد</button>
         <button onclick="toggleMoreMenu(); openOddModal()">🚩 أرقام غير منطقية</button>
         <button onclick="toggleMoreMenu(); openBarcodeManager()">🔗 الباركودات</button>
+        <button onclick="toggleMoreMenu(); switchMainTab('history')">📈 الجرودات السابقة</button>
         <button onclick="toggleMoreMenu(); exportLsFile()">💾 تصدير نسخة احتياطية</button>
         <button onclick="toggleMoreMenu(); importLsFile()">📂 استيراد نسخة</button>
         <button onclick="toggleDarkMode()" id="darkModeBtn">🌙 الوضع الليلي</button>
@@ -548,6 +563,7 @@
 
   <script src="../shared/wa-send.js"></script>
   <script src="../shared/app.js"></script>
+  <script src="../shared/transfer-tab.js"></script>
   <script src="../shared/version-stamp.js"></script>
 </body>
 

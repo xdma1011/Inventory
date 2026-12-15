@@ -3121,3 +3121,55 @@ input[type="text"]:focus-visible, input[type="number"]:focus-visible, select:foc
 body.dark .odd-cfg { background: #232a3a; }
 body.dark .odd-row { background: #2a2f3d; color: #e0e0e0; }
 body.dark .odd-why, body.dark .odd-nums { color: #cfd8dc; }
+
+/* ═══════════ 📫 مربع الكرتونة (لحاله — بنهاية الجدول) ═══════════ */
+th.th-carton { background: #e65100; color: #fff; }
+td.carton-td { background: #fff3e0; border-right: 2px solid #ffb74d; }
+.carton-cell { display: flex; align-items: center; gap: 4px; justify-content: center; }
+.carton-cell input[id^="input11-"] { background: #fff8e1; border-color: #ffcc80; width: 54px; }
+.carton-cell .carton-x { color: #e65100; font-weight: 800; }
+.carton-cell input.carton-size { width: 48px; padding: 6px 2px; font-size: 12px; text-align: center; border: 1.5px solid #ffcc80; border-radius: 6px; background: #fff; font-family: inherit; }
+body.dark td.carton-td { background: #3e2c1a; border-right-color: #8d5a1f; }
+body.dark .carton-cell input[id^="input11-"] { background: #4a3520; border-color: #8d5a1f; color: #ffe0b2; }
+body.dark .carton-cell input.carton-size { background: #2b2118; border-color: #8d5a1f; color: #ffe0b2; }
+
+/* خلايا البطاقات: 5 طرود و 5 حبات */
+.icard-row { grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.icard-row input { padding-left: 2px; padding-right: 2px; font-size: 16px; }
+.gcard-inputs { grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.icard-row input[id^="cinput10"] { background: #eef3f8; }
+body.dark .icard-row input[id^="cinput10"] { background: #263046; }
+input[id^="input10-"] { background: #eef3f8; border-color: #b0bec5; }
+body.dark input[id^="input10-"] { background: #263046; }
+.icard-row-carton { grid-template-columns: 1fr; }
+.icard-row-carton input { background: #fff8e1; border-color: #ffcc80; }
+body.dark .icard-row-carton input { background: #4a3520; border-color: #8d5a1f; color: #ffe0b2; }
+.icard-carton-label { color: #e65100; }
+.icard-carton-size input { width: 64px; padding: 4px; border: 1.5px solid #ffcc80; border-radius: 8px; text-align: center; font-family: inherit; font-size: 13px; }
+
+/* زر مسح بحث البطاقات */
+.card-clear-btn { flex: 0 0 auto; width: 48px; border: 2px solid #ef9a9a; background: #ffebee; color: #c62828; border-radius: 12px; font-size: 18px; font-weight: 900; cursor: pointer; }
+.card-clear-btn:active { transform: scale(.94); }
+body.dark .card-clear-btn { background: #3b2326; border-color: #8e3b3b; color: #ef9a9a; }
+
+/* ═══════════ 🚚 تاب نقل الصحون ═══════════ */
+.trf-wrap { max-width: 720px; margin: 0 auto; padding: 16px 14px 120px; }
+.trf-title { font-size: 20px; font-weight: 900; margin-bottom: 12px; }
+.trf-panel { background: #fff; border: 1px solid #e0e0e0; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; font-size: 13px; line-height: 1.8; color: #455a64; }
+.trf-note.ok { color: #2e7d32; } .trf-note.warn { color: #e65100; background: #fff3e0; border-color: #ffcc80; }
+.trf-item { background: #fff; border: 1px solid #e0e0e0; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+.trf-item.go { border-color: #00838f; }
+.trf-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.trf-iname { font-size: 15px; font-weight: 800; }
+.trf-isku { display: block; font-size: 11px; color: #90a4ae; font-weight: 400; }
+.trf-stepper { display: flex; align-items: center; gap: 8px; }
+.trf-stepper button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #b0bec5; background: #eceff1; font-size: 20px; cursor: pointer; }
+.trf-n { min-width: 76px; text-align: center; font-size: 15px; font-weight: 900; }
+.trf-lines { margin-top: 10px; font-size: 13px; color: #546e7a; line-height: 1.9; }
+.trf-with { font-size: 12.5px; color: #00838f; margin-top: 4px; }
+.trf-neg { color: #e53935; } .trf-pos { color: #2e7d32; }
+.trf-dl { width: 100%; background: #00838f; color: #fff; border: none; border-radius: 12px; padding: 14px; font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
+.trf-dl:disabled { background: #b0bec5; cursor: default; }
+body.dark .trf-panel, body.dark .trf-item { background: #1e2530; border-color: #2d3748; color: #cfd8dc; }
+body.dark .trf-stepper button { background: #2d3748; border-color: #455a64; color: #fff; }
+body.dark .trf-lines { color: #b0bec5; }
