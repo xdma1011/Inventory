@@ -262,6 +262,7 @@
             <span class="op-tare" id="opTare"></span>
         </div>
         <div class="op-diff empty" id="opDiff"></div>
+        <div class="op-tares" id="opTares" hidden></div>
         <button type="button" data-op="goUnit" class="op-nav op-unit">🔢<br>حبة</button>
         <button type="button" data-op="7">7</button>
         <button type="button" data-op="8">8</button>
@@ -400,6 +401,7 @@
             <div class="icard-grouplabel">🔢 <span id="icardUnitTitle">الحبات</span> <span id="icardUnitInfo"></span><button type="button" class="icard-add-btn" id="icardAddUnitBtn" onclick="openAddQty('unit')">➕ حبة</button></div>
             <div class="icard-row" id="icardUnitRow"></div>
             <div class="icard-sumline" id="icardUnitSum"></div>
+            <div class="tare-top" id="icardTareTop" hidden></div>
             <div class="icard-grouplabel icard-carton-label">📫 <span>الكرتونة — مربع لحاله</span> <span class="icard-carton-size">× <input type="number" inputmode="decimal" id="icardCartonSize" min="0" step="any" oninput="syncCardCartonSize(this)" title="حجم الكرتونة (بنفس وحدة الطرد)"></span></div>
             <div class="icard-row icard-row-carton" id="icardCartonRow"></div>
             <div class="icard-actions">

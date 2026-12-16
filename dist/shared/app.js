@@ -2372,6 +2372,7 @@ function lockEditAgain() {
             const tareTxt = tarePadText(index);
             const opTare = document.getElementById('opTare');
             if (opTare) { opTare.textContent = tareTxt; opTare.classList.toggle('hang', !!tareTxt && tareState[index].state !== 'on'); }
+            renderPadTares(index);
             if (opExpr) opExpr.scrollLeft = opExpr.scrollWidth; // آخر رقم انكتب دايماً ظاهر
             const opDiff = document.getElementById('opDiff');
             if (opDiff) {
@@ -3922,6 +3923,16 @@ function lockEditAgain() {
             const list = document.getElementById('tareRows');
             list.textContent = '';
             rows.forEach(d => list.appendChild(tareRow(idx, d, uses.find(u => u.id === d.id), defs.includes(d))));
+            // كل صنف بالوزن إله علبة وحدة على الأقل: لو وزنها مش معروف، سطر جاهز لتعبئته
+            if (!rows.length && !VIEW_ONLY) {
+                const row = mk('div', 'tare-row todo'), label = mk('div', 'tare-name');
+                label.appendChild(mk('b', '', 'علبة'));
+                label.appendChild(document.createTextNode(' '));
+                label.appendChild(mk('small', '', 'وزنها مش محدد'));
+                row.appendChild(label);
+                row.appendChild(mkBtn('tare-b sub', '✏️ حدد الوزن', 'حدد وزن العلبة الفاضية', () => openTareForm()));
+                list.appendChild(row);
+            }
             const eb = document.getElementById('tareEditBtn');
             eb.hidden = !defs.length;
             eb.textContent = tareEditMode ? '✔ خلصت' : '⚙️ تعديل الأوزان';
@@ -3959,6 +3970,7 @@ function lockEditAgain() {
         function renderTareMsg(idx) {
             const box = document.getElementById('tareMsg');
             if (!box) return;
+            renderTareTop(idx);
             const s = tareState[idx], item = inventoryData[idx];
             const hang = !!s.state && s.state !== 'on';
             document.getElementById('tareRows').classList.toggle('hang', hang);
@@ -3985,6 +3997,72 @@ function lockEditAgain() {
             const unitSum = sumKs(idx, ADD_UNIT_KS), pkg = parseFloat(document.getElementById(`package-${idx}`).value) || 1;
             if (s.state === 'on' && !unitSum && pkg !== 1) line('tare-warn', `⚠️ ما في وزن علبة مفتوحة بخانات ال${groupNames(idx).unit.many} — إذا كلهم مسكّرين اكبس ✕`);
             if (unitSum >= 100) line('tare-warn', `⚠️ الوزن بينكتب بالكيلو: ${fmtG(unitSum)} كيلو؟ (1350 غرام = 1.35)`);
+        }
+        const usesText = idx => tareUse[idx].map(u => `${u.name} ${fmtG(u.g)}${u.c > 1 ? ' ×' + u.c : ''}`).join(' + ');
+        // سطر واضح تحت الخانات مباشرة: شو انطرح، و✕ بتلغيه
+        function renderTareTop(idx) {
+            const top = document.getElementById('icardTareTop');
+            if (!top) return;
+            const s = tareState[idx];
+            top.textContent = '';
+            top.hidden = !s.state;
+            if (!s.state) return;
+            const on = s.state === 'on';
+            top.classList.toggle('hang', !on);
+            top.appendChild(mk('span', '', (on ? '➖ انطرح: ' : '⏳ معلّقة، ما انطرحت: ') + usesText(idx) + ' غرام'));
+            if (!VIEW_ONLY) top.appendChild(mkBtn('', '✕', 'إلغاء طرح العلبة', () => cancelTares(idx)));
+        }
+        function cancelTares(idx) {
+            if (VIEW_ONLY) return;
+            tareUse[idx] = [];
+            calculateRow(idx);
+            refreshCardResults(idx);
+            if (idx === cardIdx) renderCardExtras(idx);
+        }
+        // ─── كبسات العلب على لوحة الأرقام: كبسة بتطرح، وكبسة ثانية بتلغي ───
+        function renderPadTares(idx) {
+            const box = document.getElementById('opTares');
+            if (!box) return;
+            const ok = !VIEW_ONLY && !!TARE_UNIT[inventoryData[idx].unit], defs = ok ? taresOf(idx) : [], uses = tareUse[idx];
+            const rows = defs.concat(uses.filter(u => !defs.some(d => d.id === u.id)));
+            const sig = JSON.stringify([idx, ok, rows, uses, tareState[idx].state]);
+            if (box.dataset.sig === sig) return; // ما بنبدّل الكبسة تحت الإصبع مع كل رقم
+            box.dataset.sig = sig;
+            box.textContent = '';
+            box.hidden = !ok;
+            if (!ok) return;
+            rows.forEach(d => {
+                const use = uses.find(u => u.id === d.id), hang = use && tareState[idx].state !== 'on';
+                const w = fmtG(use ? use.g : d.g) + (use && use.c > 1 ? ' ×' + use.c : '');
+                const b = mk('button', 'op-tare-btn' + (use ? hang ? ' hang' : ' on' : ''), use ? `✕ ${d.name} ${w} ${hang ? 'معلّقة' : 'انطرحت'}` : `➖ ${d.name} ${w}`);
+                b.type = 'button';
+                const act = ev => { ev.preventDefault(); setTareCount(idx, d, use ? 0 : 1); if (opBarTarget) renderLive(idx, opBarTarget); };
+                b.addEventListener('mousedown', ev => ev.preventDefault()); // المؤشر بيضل بالخانة
+                b.addEventListener('touchstart', act, { passive: false });
+                b.addEventListener('click', act);
+                box.appendChild(b);
+            });
+            // التعديل بيفتح نموذج الوزن بأسفل البطاقة (click مش touchstart، عشان الآيفون يفتح الكيبورد)
+            const e = mk('button', 'op-tare-btn edit', rows.length ? '✏️' : '⚖️ حدد وزن العلبة');
+            e.type = 'button'; e.title = 'تعديل وزن العلبة';
+            e.addEventListener('mousedown', ev => ev.preventDefault());
+            e.addEventListener('click', () => editTareFromPad(idx));
+            box.appendChild(e);
+        }
+        function editTareFromPad(idx) {
+            if (VIEW_ONLY) return;
+            document.getElementById('opBar').classList.remove('show');
+            if (opBarTarget) opBarTarget.blur();
+            opBarTarget = null;
+            restoreTempInputModes();
+            const card = document.getElementById('itemCard'), tab = document.getElementById('cardsTab');
+            if (tab.style.display === 'none' || cardViewMode === 'grid' || cardIdx !== idx || card.style.display === 'none') { openItemCard(idx); switchMainTab('cards'); }
+            const defs = taresOf(idx);
+            if (defs.length > 1) { // أكثر من علبة: اختار أي وحدة
+                tareEditMode = true;
+                renderCardExtras(idx);
+                document.getElementById('icardTare').scrollIntoView({ block: 'center' });
+            } else openTareForm(defs.length ? defs[0].id : undefined);
         }
         function setTareCount(idx, d, c) {
             if (VIEW_ONLY) return;
