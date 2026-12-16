@@ -191,11 +191,11 @@ function lockEditAgain() {
                     ? `<button class="note-btn" onclick="showNote(${index})" title="ملاحظة">📌</button>`
                     : '';
                 row.innerHTML = `
-<td data-col="result"><div class="result-cell" data-index="${index}" tabindex="0" title="انقر للنسخ — ↑↓ للتنقل"><span id="result-${index}">0</span><span class="batch-tag" id="btag-${index}" style="display:none">باتش</span><span class="prev-diff" id="prevDiff-${index}"></span></div></td>
+<td data-col="result"><div class="result-cell" data-index="${index}" tabindex="0" title="انقر للنسخ — ↑↓ للتنقل"><span id="result-${index}">0</span><span class="batch-tag" id="btag-${index}" style="display:none">باتش</span><span class="tare-tag" id="ttag-${index}" dir="ltr" hidden></span><span class="prev-diff" id="prevDiff-${index}"></span></div></td>
 <td class="batch-cell" data-col="batch"><input type="text" inputmode="decimal" autocomplete="off" readonly id="batchf-${index}" value="${lookupByItem(batchFactors, item) !== undefined ? lookupByItem(batchFactors, item) : ''}" oninput="onFactorInput(this, ${index})" ondblclick="unlockFactor(this)" onblur="lockFactor(this)" onkeydown="if(event.key==='Enter') this.blur()" placeholder="—" title="كم باتش يساوي 1000 ${item.unit} — دبل كليك للتعديل"><div class="batch-result" id="batchres-${index}">—</div></td>
 <td data-col="diff"><div class="diff-cell diff-zero" id="diff-${index}"><span id="diffValue-${index}">-</span></div></td>
 <td class="min-cell" data-col="min"><input type="number" inputmode="decimal" id="min-${index}" value="0" min="0" oninput="onMinChange(${index})" placeholder="0" title="الحد الأدنى"></td>
-<td data-col="name"><div class="item-name">${item.name}${noteBtn}<button type="button" class="row-merge-btn" onclick="event.stopPropagation(); confirmMerge(${index})" title="تجميع: الطرود بأول خانة طرد والحبات بأول خانة حبة">🧮</button></div></td>
+<td data-col="name"><div class="item-name">${item.name}${noteBtn}<button type="button" class="note-btn cmt-btn" id="cbtn-${index}" onclick="showNote(${index}, true)" title="في تعليق — اكبس تشوفه" hidden>💬</button><button type="button" class="row-merge-btn" onclick="event.stopPropagation(); confirmMerge(${index})" title="تجميع: الطرود بأول خانة طرد والحبات بأول خانة حبة">🧮</button></div></td>
 <td data-col="pkg"><select id="package-${index}" onchange="calculateRow(${index})" ${disabled}>${pkgOpts}</select></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input1-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input2-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
@@ -226,6 +226,7 @@ function lockEditAgain() {
                 updateBatchDisplay(i);
                 fitTableRow(i);
                 unlockEmptyCells(i);
+                updateCommentBtn(i);
                 INPUT_NAMES.forEach(n => {
                     const el = document.getElementById(`${n}-${i}`);
                     if (el && el.value) el.title = el.value;
@@ -255,14 +256,19 @@ function lockEditAgain() {
             const bf = getBatchFactor(index);
             const firstSection = (input1 + input2 + input3 + input4 + input9) * packageSize + cartonCnt * cartonSizeOf(index);
             let secondSection = input5 + input6 + input7 + input8 + input10;
+            const unitMult = tareUnitMult(secondSection, secondOp, secondVal, bf);
             // إذا كان للصنف معامل باتش: نتجاهل ÷/× المعامل القديم لتفادي التحويل المزدوج
             if (!bf) secondSection = secondOp === '*' ? secondSection * secondVal : (secondVal !== 0 ? secondSection / secondVal : 0);
             let total = firstSection + secondSection;
             if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
+            // وزن العلبة الفاضية (إذا انكبس «اطرح» بالبطاقة) بينشال هون، فكل شي بعده بياخد الصافي
+            tareState[index] = applyTare(item, tareUse[index], total, unitMult);
+            total = tareState[index].net;
             // التحويل إلى باتش: (المجموع بالوحدة الخام ÷ 1000) × معامل الباتش
             if (bf) total = total / 1000 * bf;
             document.getElementById(`result-${index}`).textContent = total.toLocaleString('en-US', { maximumFractionDigits: bf ? 5 : 2 });
             updateBatchDisplay(index);
+            updateTareTag(index);
             syncCoeffState(index);
             checkMinimum(index);
             updateDiff(index);
@@ -437,6 +443,7 @@ function lockEditAgain() {
                 }
             });
             document.addEventListener('keydown', function (e) {
+                if (e.target.closest && e.target.closest('#icardExtras')) return; // التعليق وأوزان العلب: إنتر إلهم
                 if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.type !== 'file' && e.target.type !== 'password' && e.target.id !== 'searchInput' && e.target.id !== 'cardSearchInput' && !(e.target.id || '').startsWith('batchf-') && !(e.target.id || '').startsWith('cinput')) {
                     e.preventDefault();
                     const bar = document.getElementById('opBar');
@@ -468,19 +475,24 @@ function lockEditAgain() {
             setInterval(flushSave, 30000);
             // نفس الفرع مفتوح بتبويب تاني وانحفظ منه شي: هالنسخة صارت قديمة، فمنعيد تحميلها بدل ما تكتب فوق الشغل الجديد
             window.addEventListener('storage', e => {
-                if (importInProgress || (e.key !== null && e.key !== window.LS_KEY)) return;
+                if (importInProgress) return;
+                // أوزان العلب والتعليقات: بتتحدّث بدون إعادة تحميل
+                if (e.key === EXTRAS_LS_KEY) { itemExtras = loadExtras(); refreshExtrasUI(); return; }
+                if (e.key !== null && e.key !== window.LS_KEY) return;
                 changedElsewhere = true;
                 clearTimeout(elsewhereTimer);
                 if (!document.hidden) elsewhereTimer = setTimeout(() => location.reload(), 1500);
             });
         }
 
-        function showNote(index) {
+        function showNote(index, comment) {
             const item = inventoryData[index];
-            if (!item.note) return;
+            const txt = comment ? commentOf(index) : item.note;
+            if (!txt) return;
+            document.querySelector('#noteModal .note-icon-lg').textContent = comment ? '💬' : '📌';
             document.getElementById('noteTitle').textContent = item.name;
             document.getElementById('noteSku').textContent = item.sku;
-            document.getElementById('noteBody').textContent = item.note;
+            document.getElementById('noteBody').textContent = txt;
             document.getElementById('noteModal').classList.add('show');
         }
         function closeNoteModal() { document.getElementById('noteModal').classList.remove('show'); }
@@ -803,6 +815,7 @@ function lockEditAgain() {
                     cartonSize: document.getElementById(`cartonsize-${i}`).value,
                     minVal: minValues[i]
                 };
+                if (tareUse[i].length) data[key].tareUse = cleanTareUse(tareUse[i]);
             });
             try {
                 // الوقت بيتغيّر بس لما المحتوى يتغيّر فعلاً — عليه بتعتمد المزامنة لتعرف أي جهاز شغله أحدث
@@ -840,6 +853,7 @@ function lockEditAgain() {
                         entry = Array.isArray(parsed.data) ? parsed.data[i] : null;
                     }
                     if (!entry) return;
+                    tareUse[i] = TARE_UNIT[item.unit] ? cleanTareUse(entry.tareUse) : [];
                     const pkg = document.getElementById(`package-${i}`);
                     const mul = document.getElementById(`multiplier-${i}`);
                     const sop = document.getElementById(`secondOp-${i}`);
@@ -926,7 +940,8 @@ function lockEditAgain() {
                 return 'سيرفر المزامنة (Supabase) مش راد.\nإذا الإنترنت عندك شغّال، فغالباً المشروع موقوف أو محذوف: ادخل supabase.com/dashboard وشغّله (Restore).' + safe;
             return 'سيرفر المزامنة رفض الطلب:\n' + msg + safe;
         }
-        async function syncWithCloud(auto) {
+        // quiet = مزامنة بعد تعديل تعليق أو وزن علبة: بدون رسالة «في نسخة أحدث»
+        async function syncWithCloud(auto, quiet) {
             if (VIEW_ONLY) { if (!auto) showToast('الصفحة بوضع عرض فقط — المزامنة مقفولة', 'warning'); return; } // وضع عرض فقط — ممنوع أي رفع أو سحب مزامنة إطلاقاً
             const btn = document.getElementById('syncBtn');
             if (!supabaseClient) { if (!auto) showToast('تعذر تحميل مكتبة المزامنة', 'error'); return; }
@@ -951,6 +966,8 @@ function lockEditAgain() {
                 // 1) الجرودات السابقة (الأرشيف) — دايماً دمج بالاتجاهين، ما في كتابة فوق
                 const mergedHistory = mergeHistories(loadInventoryHistory(), cloudRow ? cloudRow.history : []);
                 saveInventoryHistory(mergedHistory);
+                // التعليقات وأوزان العلب: دمج بالأحدث لكل صنف، مهما كان الجرد الفايز
+                if (cloudRow) mergeCloudExtras(cloudRow.payload);
 
                 // 2) الجرد الحالي المفتوح — الأحدث بالتاريخ يفوز، بس الاستبدال الفعلي محلياً
                 //    ما بيصير أبداً إلا بموافقة صريحة من المستخدم (نافذة تأكيد بالوضع اليدوي فقط)
@@ -966,20 +983,22 @@ function lockEditAgain() {
                     if (auto && !hadLocalSave) {
                         // جهاز/متصفح جديد بدون أي بيانات محلية إطلاقاً (مثلاً incognito) — ما في شي
                         // نخسره، فآمن نسحب نسخة السحابة تلقائياً وبصمت
-                        localStorage.setItem(window.LS_KEY, JSON.stringify(cloudRow.payload));
+                        localStorage.setItem(window.LS_KEY, JSON.stringify(withoutExtras(cloudRow.payload)));
                         loadSavedData();
+                        refreshOpenCard();
                         finalPayload = cloudRow.payload;
                         pulled = true;
                     } else if (auto) {
                         // وضع تلقائي وفي بيانات محلية حقيقية أصلاً على هالجهاز: ممنوع نلمسها — بس ننبّه بهدوء
                         skipPush = true;
-                        showToast('⚠️ في نسخة أحدث بالسحابة لهالفرع — اضغط Sync يدوياً من الأدوات لو بدك تحمّلها', 'warning');
+                        if (!quiet) showToast('⚠️ في نسخة أحدث بالسحابة لهالفرع — اضغط Sync يدوياً من الأدوات لو بدك تحمّلها', 'warning');
                     } else {
                         const cloudWhen = new Date(cloudStamp).toLocaleString('ar-EG-u-nu-latn');
                         const pullDown = confirm(`في نسخة أحدث محفوظة بالسحابة (${cloudWhen}).\nموافق = نحمّلها بدل الجرد الحالي على هالجهاز.\nإلغاء = نرفع نسخة هالجهاز فوقها بالسحابة.`);
                         if (pullDown) {
-                            localStorage.setItem(window.LS_KEY, JSON.stringify(cloudRow.payload));
+                            localStorage.setItem(window.LS_KEY, JSON.stringify(withoutExtras(cloudRow.payload)));
                             loadSavedData();
+                            refreshOpenCard();
                             finalPayload = cloudRow.payload;
                             pulled = true;
                         } else {
@@ -992,11 +1011,12 @@ function lockEditAgain() {
 
                 // الأرشيف (history) دايماً بينضم/بيترفع — هاد اتحاد آمن ما بيمسح شي من أي طرف.
                 // بيانات الجرد الحالي (payload) بس بتترفع لو ما كان في تجاوز اتسكيب (skipPush).
+                extrasPending = false;
                 const { error: upErr } = await supabaseClient
                     .from(SUPABASE_TABLE)
                     .upsert({
                         branch_id: window.BRANCH_ID || 'gardens',
-                        payload: skipPush ? (cloudRow ? cloudRow.payload : finalPayload) : finalPayload,
+                        payload: withExtras(skipPush ? (cloudRow ? cloudRow.payload : finalPayload) : finalPayload),
                         history: mergedHistory,
                         updated_at: skipPush ? (cloudRow ? cloudRow.updated_at : new Date().toISOString()) : (pulled ? cloudRow.updated_at : new Date().toISOString())
                     });
@@ -1010,6 +1030,7 @@ function lockEditAgain() {
                 else if (pulled) showToast('في تحديث أحدث — تم تحميله من السحابة ✓', 'success');
             } catch (e) {
                 console.error('Sync failed', e);
+                if (Object.keys(itemExtras).length) extrasPending = true; // بتنرفع أول ما يرجع النت
                 markSyncState(false);
                 if (!auto) alert(syncErrorText(e));
             } finally {
@@ -1041,9 +1062,11 @@ function lockEditAgain() {
                         const el = document.getElementById(`${n}-${i}`);
                         if (el) { el.value = ''; el.title = ''; el.readOnly = false; el.classList.remove('cell-locked'); }
                     });
+                    tareUse[i] = [];
                 });
+                mergeCloudExtras(cp);
                 systemData = cp.systemData || {};
-                localStorage.setItem(window.LS_KEY, JSON.stringify(cp));
+                localStorage.setItem(window.LS_KEY, JSON.stringify(withoutExtras(cp)));
                 loadSavedData();
                 inventoryData.forEach((_, i) => {
                     INPUT_NAMES.forEach(n => {
@@ -1055,6 +1078,7 @@ function lockEditAgain() {
                 if (cloudRow.history) saveInventoryHistory(cloudRow.history);
                 loadPreviousSnapshot();
                 inventoryData.forEach((_, i) => calculateRow(i));
+                refreshOpenCard();
                 renderHistoryTab();
                 const when = cloudRow.updated_at ? new Date(cloudRow.updated_at).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) : '';
                 showToast('تم استرجاع آخر نسخة من السحابة ✓' + (when ? ' — محفوظة ' + when : ''), 'success');
@@ -1066,9 +1090,10 @@ function lockEditAgain() {
 
         // ─── COPY / PASTE localStorage ───
         function copyLocalStorage() {
-            const raw = localStorage.getItem(window.LS_KEY)
+            let raw = localStorage.getItem(window.LS_KEY)
                 || null;
             if (!raw) { showToast('لا توجد بيانات محفوظة للنسخ', 'warning'); return; }
+            try { raw = JSON.stringify(withExtras(JSON.parse(raw))); } catch (e) {} // ومعهم التعليقات وأوزان العلب
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(raw)
                     .then(() => showToast('✅ تم نسخ البيانات — الصقها في المتصفح الآخر', 'success'))
@@ -1082,9 +1107,11 @@ function lockEditAgain() {
             try {
                 const parsed = JSON.parse(text);
                 if (!parsed.data) throw new Error('صيغة غير صحيحة');
-                localStorage.setItem(window.LS_KEY, JSON.stringify(parsed));
+                mergeCloudExtras(parsed);
+                localStorage.setItem(window.LS_KEY, JSON.stringify(withoutExtras(parsed)));
                 closeLsModal();
                 loadSavedData();
+                refreshOpenCard();
                 showToast('✅ تم استيراد البيانات بنجاح', 'success');
             } catch (e) { showToast('خطأ في البيانات: ' + e.message, 'error'); }
         }
@@ -1136,6 +1163,7 @@ function lockEditAgain() {
         function closeLsModal() { document.getElementById('lsModal').classList.remove('show'); }
         function resetInventoryState() {
             inventoryData.forEach((_, i) => {
+                tareUse[i] = []; // الطرح لهالجرد بس — الأوزان والتعليقات نفسها بتضل محفوظة
                 document.getElementById(`package-${i}`).value = inventoryData[i].packageSize;
                 document.getElementById(`multiplier-${i}`).value = inventoryData[i].packageSize;
                 document.getElementById(`secondOp-${i}`).value = inventoryData[i].secondOp;
@@ -1155,6 +1183,7 @@ function lockEditAgain() {
                 unlockEmptyCells(i);
             });
             localStorage.removeItem(window.LS_KEY);
+            refreshOpenCard();
         }
         function clearAllData() {
             if (VIEW_ONLY) return;
@@ -1214,6 +1243,7 @@ function lockEditAgain() {
                     cartonSize: document.getElementById(`cartonsize-${i}`).value,
                     minVal: minValues[i]
                 };
+                if (tareUse[i].length) entry.tareUse = cleanTareUse(tareUse[i]);
                 if (INPUT_NAMES.some(n => entry[n] !== '')) hasAnyValue = true;
                 data[key] = entry;
             });
@@ -1277,9 +1307,11 @@ function lockEditAgain() {
             const bf = (isFinite(bfRaw) && bfRaw > 0) ? bfRaw : 0;
             const firstSection = (input1 + input2 + input3 + input4 + input9) * packageSize + cartonCnt;
             let secondSection = input5 + input6 + input7 + input8 + input10;
+            const unitMult = tareUnitMult(secondSection, secondOp, secondVal, bf);
             if (!bf) secondSection = secondOp === '*' ? secondSection * secondVal : (secondVal !== 0 ? secondSection / secondVal : 0);
             let total = firstSection + secondSection;
             if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
+            total = applyTare(item, cleanTareUse(entry.tareUse), total, unitMult).net;
             if (bf) total = total / 1000 * bf;
             return total;
         }
@@ -1444,17 +1476,25 @@ function lockEditAgain() {
         }
 
         // ─── EXPORT ───
+        // مجاميع الماتركس والمياه لملفات التصدير (ما عادت معروضة بالصفحة)
+        function drinkSums() {
+            const fmt = (n, d) => n.toLocaleString('en-US', { maximumFractionDigits: d });
+            const sum = (cat, f) => inventoryData.reduce((t, it, i) => it.category === cat ? t + f(i) : t, 0);
+            return { matrix: fmt(sum('matrix', getRawResult), 2), water: fmt(sum('water', getRawResult), 2), boxes: fmt(sum('matrix', i => sumKs(i, PKG_KS)), 0) + ' صندوق' };
+        }
         function exportToText() {
+            const sums = drinkSums();
             let t = 'نظام الجرد - الجاردنز\n22-FEB-2026\n' + '='.repeat(100) + '\n';
             t += 'الناتج\tالفرق\tالحد الأدنى\tالمادة\tSKU\tوحدة\t1\t2\t3\t4\t5\t6\n' + '-'.repeat(100) + '\n';
             inventoryData.forEach((_, i) => {
                 t += `${document.getElementById(`result-${i}`).textContent}\t${document.getElementById(`diffValue-${i}`).textContent}\t${minValues[i] || 0}\t${inventoryData[i].name}\t${inventoryData[i].sku}\t${inventoryData[i].unit}\t${document.getElementById(`input1-${i}`).value || '0'}\t${document.getElementById(`input2-${i}`).value || '0'}\t${document.getElementById(`input3-${i}`).value || '0'}\t${document.getElementById(`input4-${i}`).value || '0'}\t${document.getElementById(`input5-${i}`).value || '0'}\t${document.getElementById(`input6-${i}`).value || '0'}\t${document.getElementById(`input7-${i}`).value || '0'}\t${document.getElementById(`input8-${i}`).value || '0'}\n`;
             });
-            t += `\n${document.getElementById('grandTotal').textContent}\nمجموع الماتركس: ${document.getElementById('matrixTotal').textContent}\nمجموع المياه: ${document.getElementById('waterTotal').textContent}\nصناديق الماتركس: ${document.getElementById('matrixBoxes').textContent}\n`;
+            t += `\n${document.getElementById('grandTotal').textContent}\nمجموع الماتركس: ${sums.matrix}\nمجموع المياه: ${sums.water}\nصناديق الماتركس: ${sums.boxes}\n`;
             downloadFile(t, 'inventory_22FEB2026.txt', 'text/plain');
             showToast('تم تصدير البيانات كنص', 'success');
         }
         function exportToExcel() {
+            const sums = drinkSums();
             const escHtml = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             // حمولات localStorage تُوضع بعيداً في الأسفل: A300 و A301 و A302
             const zPayloads = [
@@ -1470,9 +1510,9 @@ function lockEditAgain() {
             });
             html += '</tbody></table>';
             html += `<p><strong>${document.getElementById('grandTotal').textContent}</strong></p>`;
-            html += `<p><strong>مجموع الماتركس (جرد): ${document.getElementById('matrixTotal').textContent}</strong></p>`;
-            html += `<p><strong>صناديق الماتركس (أول 3): ${document.getElementById('matrixBoxes').textContent}</strong></p>`;
-            html += `<p><strong>مجموع المياه (جرد): ${document.getElementById('waterTotal').textContent}</strong></p>`;
+            html += `<p><strong>مجموع الماتركس (جرد): ${sums.matrix}</strong></p>`;
+            html += `<p><strong>صناديق الماتركس (أول 3): ${sums.boxes}</strong></p>`;
+            html += `<p><strong>مجموع المياه (جرد): ${sums.water}</strong></p>`;
             // صفوف فارغة حتى نصل الصف 300 بالضبط ثم نطبع الحمولات في A300 / A301 / A302
             const rowsSoFar = 1 + inventoryData.length + 4; // صف العناوين + الأصناف + 4 أسطر المجاميع
             let padTable = '<table>';
@@ -1787,6 +1827,7 @@ function lockEditAgain() {
             total += evaluateExpression((document.getElementById(`input${CARTON_K}-${idx}`) || {}).value) * cartonSizeOf(idx);
             // نفس قاعدة المحرك: الإدخال بالكيلو/اللتر لهذه الوحدات
             if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
+            total = applyTare(item, tareUse[idx], total, 1).net; // صافي، بدون وزن العلبة
             return total ? parseFloat(total.toFixed(5)) : '';
         }
         function buildSheetRows(sheet) {
@@ -2328,6 +2369,9 @@ function lockEditAgain() {
             const opRes = document.getElementById('opRes');
             if (opExpr) { opExpr.textContent = expr; opExpr.classList.toggle('empty', !expr); opExpr.classList.toggle('long', expr.length > 9); }
             if (opRes) opRes.textContent = '= ' + resTxt + ' ' + unit;
+            const tareTxt = tarePadText(index);
+            const opTare = document.getElementById('opTare');
+            if (opTare) { opTare.textContent = tareTxt; opTare.classList.toggle('hang', !!tareTxt && tareState[index].state !== 'on'); }
             if (opExpr) opExpr.scrollLeft = opExpr.scrollWidth; // آخر رقم انكتب دايماً ظاهر
             const opDiff = document.getElementById('opDiff');
             if (opDiff) {
@@ -2341,7 +2385,7 @@ function lockEditAgain() {
             if (chip && chip.classList.contains('show')) {
                 const item = inventoryData[index];
                 const diffHtml = diff.has ? `<span class="chip-diff ${diff.cls}">الفرق: ${diff.text} ${unit}</span>` : '';
-                chip.innerHTML = `<span class="chip-name">${sectionOf(index)} ← ${item.name} (${item.sku})</span><span class="chip-res">${expr ? expr + ' = ' : 'الناتج: '}${resTxt} ${unit}</span>${diffHtml}`;
+                chip.innerHTML = `<span class="chip-name">${sectionOf(index)} ← ${item.name} (${item.sku})</span><span class="chip-res">${expr ? expr + ' = ' : 'الناتج: '}${resTxt} ${unit}${tareTxt ? ' (' + tareTxt + ')' : ''}</span>${diffHtml}`;
             }
         }
         // نوع الخانة اللي بتنكتب هلق (بيطلع على لوحة الأرقام جنب اسم الصنف)
@@ -2387,6 +2431,7 @@ function lockEditAgain() {
                     if (padName) padName.textContent = '';
                     const opExpr = document.getElementById('opExpr'); if (opExpr) opExpr.textContent = '';
                     const opRes = document.getElementById('opRes'); if (opRes) opRes.textContent = '';
+                    const opTare = document.getElementById('opTare'); if (opTare) opTare.textContent = '';
                     if (activeRowEl) { activeRowEl.classList.remove('active-row'); activeRowEl = null; }
                 }, 150);
             });
@@ -3349,6 +3394,7 @@ function lockEditAgain() {
                 card.innerHTML = `
                     <div class="gcard-head" data-idx="${i}">
                         <span class="gcard-name">${item.name}</span>
+                        <span class="gcard-tags" id="gridTags-${i}" dir="ltr"></span>
                         <span class="gcard-sku">${item.sku}</span>
                     </div>
                     <div class="gcard-inputs" id="gcardInputs-${i}"></div>
@@ -3399,7 +3445,10 @@ function lockEditAgain() {
             buildMirrorRow(document.getElementById('icardCartonRow'), idx, [CARTON_K]);
             const csz = document.getElementById('icardCartonSize');
             if (csz) csz.value = cartonSizeOf(idx);
+            closeTareForm();
+            tareEditMode = false;
             refreshCardResults(idx);
+            renderCardExtras(idx);
             if (focusFirstEmpty) {
                 let target = null;
                 for (const k of ROW_KS) {
@@ -3643,7 +3692,7 @@ function lockEditAgain() {
         function confirmMergeCard() { if (cardIdx !== null && cardIdx !== undefined) confirmMerge(cardIdx); }
 
         function refreshCardResults(idx) {
-            if (idx === cardIdx) updateCardSums(idx);
+            if (idx === cardIdx) { updateCardSums(idx); renderTareMsg(idx); }
             const resEl = document.getElementById(`result-${idx}`);
             const diffEl = document.getElementById(`diffValue-${idx}`);
             const totalTxt = resEl ? resEl.textContent : '0';
@@ -3656,7 +3705,7 @@ function lockEditAgain() {
             if (d) {
                 d.classList.remove('diff-pos', 'diff-neg');
                 d.textContent = v === null ? 'الفرق: —' : 'الفرق: ' + raw;
-                if (v !== null) d.classList.add(v > 0 ? 'diff-pos' : v < 0 ? 'diff-neg' : '');
+                if (v) d.classList.add(v > 0 ? 'diff-pos' : 'diff-neg'); // الفرق 0 بدون لون
             }
             const pd = document.getElementById('icardPrevDiff');
             if (pd) {
@@ -3682,6 +3731,8 @@ function lockEditAgain() {
                 gd.textContent = v === null ? '—' : raw;
                 if (v !== null && v !== 0) gd.classList.add(v > 0 ? 'diff-pos' : 'diff-neg');
             }
+            const gt = document.getElementById('gridTags-' + idx);
+            if (gt) gt.textContent = [commentOf(idx) ? '💬' : '', tareTagText(idx)].filter(Boolean).join(' ');
         }
         // دبل-تاب لمسي على مرايا البطاقة (فتح القفل بالهاتف)
         let lastCardTapEl = null, lastCardTapT = 0;
@@ -3698,6 +3749,335 @@ function lockEditAgain() {
             }
             lastCardTapEl = el; lastCardTapT = now;
         }, { passive: false });
+
+        // ═══════════ ⚖️ وزن العلبة الفاضية + 💬 تعليق لكل صنف ═══════════
+        // الأوزان والتعليقات دايمة (بتضل بعد جرد جديد): itemExtras = { 'sku||name': { tares:[{id,name,g}], comment, t, tt, ct } }
+        // t = وقت آخر تعديل، tt للأوزان و ct للتعليق لحالهم — عشان دمج جهازين ما يضيّع تعديل ولا واحد فيهم
+        // الطرح نفسه خاص بالجرد الحالي: tareUse[i] = [{id,name,g,c}] وبينحفظ مع أرقام الصنف (c = كم علبة)
+        const EXTRAS_LS_KEY = 'itemExtras_' + (window.BRANCH_ID || 'gardens') + '_v1';
+        const TARE_UNIT = { G: 1, ML: 1, KG: 0.001 }; // الغرام بوحدة الصنف — الحبة والباتش ما إلهم وزن علبة
+        const TARE_UNIT_AR = { G: 'غرام', ML: 'مل', KG: 'كيلو' };
+        const TARE_MAX_G = 50000;
+        const tareUse = inventoryData.map(() => []);
+        const tareState = inventoryData.map(() => ({ state: '', cut: 0, gross: 0, net: 0, mult: 1 }));
+        const fmtG = n => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
+
+        function cleanTares(list) {
+            return (Array.isArray(list) ? list : []).filter(x => x && x.id && isFinite(x.g) && Number(x.g) > 0)
+                .map(x => ({ id: String(x.id), name: String(x.name || 'علبة'), g: Number(x.g) }));
+        }
+        function cleanTareUse(list) {
+            return (Array.isArray(list) ? list : []).filter(x => x && x.id && isFinite(x.g) && Number(x.g) > 0)
+                .map(x => ({ id: String(x.id), name: String(x.name || 'علبة'), g: Number(x.g), c: Math.max(1, Math.round(Number(x.c)) || 1) }));
+        }
+        function cleanExtras(obj) {
+            const out = {};
+            if (!obj || typeof obj !== 'object') return out;
+            Object.keys(obj).forEach(k => {
+                const e = obj[k];
+                if (!e || typeof e !== 'object') return;
+                const t = Number(e.t) || 0, r = { t };
+                if (Array.isArray(e.tares)) { r.tares = cleanTares(e.tares); r.tt = Number(e.tt) || t; }
+                if (typeof e.comment === 'string') { r.comment = e.comment; r.ct = Number(e.ct) || t; }
+                out[k] = r;
+            });
+            return out;
+        }
+        function loadExtras() {
+            try { return cleanExtras(JSON.parse(localStorage.getItem(EXTRAS_LS_KEY))); } catch (e) { return {}; }
+        }
+        let itemExtras = loadExtras();
+        function saveExtras() {
+            try { localStorage.setItem(EXTRAS_LS_KEY, JSON.stringify(itemExtras)); return true; }
+            catch (e) {
+                console.error('Extras save failed', e);
+                showSaveState(false);
+                showToast('⛔ ما انحفظ! ذاكرة المتصفح ممتلئة أو محجوبة', 'error');
+                return false;
+            }
+        }
+        function editExtras(idx, change) {
+            itemExtras = loadExtras(); // تبويب تاني ممكن يكون عدّل قبلنا
+            const item = inventoryData[idx], old = lookupByItem(itemExtras, item) || {};
+            // لو ساعة الجهاز متأخرة: التعديل الجديد لازم يضل أحدث من اللي قبله
+            const t = Math.max(Date.now(), (old.t || 0) + 1);
+            const e = Object.assign({}, old, change, { t });
+            if ('tares' in change) e.tt = t;
+            if ('comment' in change) e.ct = t;
+            itemExtras[keyForItem(item)] = e;
+            const ok = saveExtras();
+            updateCommentBtn(idx);
+            scheduleExtrasSync();
+            return ok;
+        }
+        function commentOf(idx) { const e = lookupByItem(itemExtras, inventoryData[idx]); return e && e.comment ? e.comment.trim() : ''; }
+        // قائمة محفوظة (حتى لو فاضية) بتغلب الأوزان الجاهزة بـ data.js
+        function taresOf(idx) {
+            const item = inventoryData[idx];
+            if (!TARE_UNIT[item.unit]) return [];
+            const e = lookupByItem(itemExtras, item);
+            if (e && e.tares) return e.tares;
+            const d = typeof tareDefaults !== 'undefined' ? lookupByItem(tareDefaults, item) : null;
+            return cleanTares((d || []).map((x, i) => ({ id: 'd' + (i + 1), name: x.name, g: x.g })));
+        }
+
+        // ─── الحساب ───
+        // خانات الحبات ممكن تكون مضروبة أو مقسومة بالجدول (÷0.4): وزن العلبة لازم ينضرب معها
+        function tareUnitMult(unitSum, op, val, bf) {
+            if (bf || !unitSum || !val) return 1;
+            return op === '*' ? val : 1 / val;
+        }
+        // ما في وزن، أو الوزن أقل من العلبة: ما بنطرح شي (معلّقة) — الناتج ما بيطلع سالب بسبب العلبة
+        function applyTare(item, uses, gross, mult) {
+            const per = TARE_UNIT[item.unit] || 0;
+            const cut = (uses || []).reduce((t, u) => t + u.g * u.c, 0) * per * mult;
+            const r = { state: '', cut, gross, net: gross, mult };
+            if (!cut) return r;
+            if (gross + 1e-6 < cut) { r.state = gross > 1e-6 ? 'less' : 'empty'; return r; }
+            r.state = 'on';
+            r.net = Math.abs(gross - cut) < 1e-6 ? 0 : gross - cut;
+            return r;
+        }
+        function tareTagText(idx) {
+            const s = tareState[idx];
+            return !s.state ? '' : s.state === 'on' ? '−' + fmtG(s.cut) : '⚠️ معلّقة';
+        }
+        function tarePadText(idx) {
+            const s = tareState[idx];
+            return !s.state ? '' : s.state === 'on' ? 'بعد طرح العلبة ' + fmtG(s.cut) : 'العلبة معلّقة، ما انطرحت';
+        }
+        function updateTareTag(idx) {
+            const el = document.getElementById('ttag-' + idx);
+            if (!el) return;
+            const s = tareState[idx], txt = tareTagText(idx);
+            el.hidden = !txt;
+            el.textContent = txt;
+            el.classList.toggle('hang', !!s.state && s.state !== 'on');
+            el.title = s.state === 'on' ? 'مطروح وزن العلبة الفاضية' : txt ? 'الوزن فاضي أو أقل من وزن العلبة — ما انطرح شي' : '';
+        }
+        function updateCommentBtn(idx) {
+            const b = document.getElementById('cbtn-' + idx);
+            if (b) b.hidden = !commentOf(idx);
+        }
+
+        // ─── المزامنة: بتسافر جوا payload.extras ───
+        let extrasPending = false, extrasSyncTimer = null;
+        function scheduleExtrasSync() {
+            extrasPending = true;
+            clearTimeout(extrasSyncTimer);
+            extrasSyncTimer = setTimeout(() => syncWithCloud(true, true), 4000);
+        }
+        window.addEventListener('online', () => { if (extrasPending) scheduleExtrasSync(); });
+        const payloadObj = p => { try { return (typeof p === 'string' ? JSON.parse(p) : p) || {}; } catch (e) { return {}; } };
+        function withExtras(payload) {
+            return Object.keys(itemExtras).length ? Object.assign({}, payloadObj(payload), { extras: itemExtras }) : payload;
+        }
+        function withoutExtras(payload) {
+            const p = Object.assign({}, payloadObj(payload));
+            delete p.extras;
+            return p;
+        }
+        function mergeCloudExtras(payload) {
+            const cloud = cleanExtras(payloadObj(payload).extras);
+            itemExtras = loadExtras();
+            let changed = false;
+            Object.keys(cloud).forEach(k => {
+                const c = cloud[k], l = itemExtras[k] || { t: 0 }, m = Object.assign({}, l);
+                if (c.tares && (!l.tares || c.tt > l.tt)) { m.tares = c.tares; m.tt = c.tt; }
+                if (c.comment !== undefined && (l.comment === undefined || c.ct > l.ct)) { m.comment = c.comment; m.ct = c.ct; }
+                m.t = Math.max(l.t, c.t);
+                if (!itemExtras[k] || !sameContent(l, m)) { itemExtras[k] = m; changed = true; }
+            });
+            if (changed) { saveExtras(); refreshExtrasUI(); }
+        }
+        function refreshExtrasUI() {
+            inventoryData.forEach((_, i) => updateCommentBtn(i));
+            if (cardIdx !== null) renderCardExtras(cardIdx);
+        }
+        // البطاقة المفتوحة بترجع تقرأ من الجدول (بعد سحب من السحابة، أو جرد جديد، أو تعديل من الجدول)
+        function refreshOpenCard() {
+            const card = document.getElementById('itemCard');
+            if (cardIdx === null || !card || card.style.display === 'none') return;
+            refreshCardCells(cardIdx);
+            renderCardExtras(cardIdx);
+        }
+
+        // ─── أسفل البطاقة ───
+        let tareEditMode = false; // «⚙️ تعديل الأوزان» مفتوحة
+        let tareFormId = null;    // id العلبة اللي عم تتعدّل، أو null = علبة جديدة
+        const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+        function mkBtn(cls, txt, title, fn) {
+            const b = mk('button', cls, txt);
+            b.type = 'button'; b.title = title; b.setAttribute('aria-label', title);
+            b.addEventListener('click', fn);
+            return b;
+        }
+        function renderCardExtras(idx) {
+            const box = document.getElementById('icardTare'), cmt = document.getElementById('icardComment');
+            if (!box || !cmt) return;
+            const defs = taresOf(idx), uses = tareUse[idx];
+            // علبة مطروحة وتعريفها مش موجود هون (انحذف من جهاز تاني): لازم تبين عشان تقدر تلغيها
+            const rows = defs.concat(uses.filter(u => !defs.some(d => d.id === u.id)));
+            box.hidden = !TARE_UNIT[inventoryData[idx].unit] || (VIEW_ONLY && !rows.length);
+            const list = document.getElementById('tareRows');
+            list.textContent = '';
+            rows.forEach(d => list.appendChild(tareRow(idx, d, uses.find(u => u.id === d.id), defs.includes(d))));
+            const eb = document.getElementById('tareEditBtn');
+            eb.hidden = !defs.length;
+            eb.textContent = tareEditMode ? '✔ خلصت' : '⚙️ تعديل الأوزان';
+            renderTareMsg(idx);
+            document.getElementById('icardCommentBox').hidden = VIEW_ONLY && !commentOf(idx);
+            if (document.activeElement !== cmt) { // ما بنغيّر النص تحت إيد اللي عم يكتب
+                const e = lookupByItem(itemExtras, inventoryData[idx]);
+                cmt.value = (e && e.comment) || '';
+            }
+            fitComment();
+        }
+        function tareRow(idx, d, use, isDef) {
+            const row = mk('div', 'tare-row' + (use ? ' on' : ''));
+            const label = mk('div', 'tare-name');
+            label.appendChild(mk('b', '', d.name));
+            label.appendChild(document.createTextNode(' '));
+            label.appendChild(mk('small', '', fmtG(use ? use.g : d.g) + ' غرام' + (use && isDef && use.g !== d.g ? ` (صار ${fmtG(d.g)})` : '')));
+            if (use) {
+                label.appendChild(document.createTextNode(' '));
+                label.appendChild(mk('small', 'tare-cnt')).dataset.c = use.c; // بيتعبّى بـ renderTareMsg
+            }
+            row.appendChild(label);
+            if (VIEW_ONLY) return row;
+            if (tareEditMode && isDef) {
+                row.appendChild(mkBtn('tare-b', '✏️', 'تعديل ' + d.name, () => openTareForm(d.id)));
+                row.appendChild(mkBtn('tare-b del', '🗑️', 'حذف ' + d.name, () => deleteTare(idx, d.id)));
+            } else if (use) {
+                row.appendChild(mkBtn('tare-b', '−', 'علبة أقل', () => setTareCount(idx, d, use.c - 1)));
+                row.appendChild(mkBtn('tare-b', '+', 'علبة مفتوحة كمان', () => setTareCount(idx, d, use.c + 1)));
+                row.appendChild(mkBtn('tare-b del', '✕', 'إلغاء الطرح', () => setTareCount(idx, d, 0)));
+            } else row.appendChild(mkBtn('tare-b sub', '➖ اطرح', 'اطرح وزن ' + d.name, () => setTareCount(idx, d, 1)));
+            return row;
+        }
+        // سطر الحسبة: الوزن 1,350 − علبة 350 = 1,000 غرام
+        function renderTareMsg(idx) {
+            const box = document.getElementById('tareMsg');
+            if (!box) return;
+            const s = tareState[idx], item = inventoryData[idx];
+            const hang = !!s.state && s.state !== 'on';
+            document.getElementById('tareRows').classList.toggle('hang', hang);
+            document.querySelectorAll('#tareRows .tare-cnt').forEach(e => { e.textContent = (hang ? 'معلّقة ×' : 'مطروحة ×') + e.dataset.c; });
+            box.textContent = '';
+            box.hidden = !s.state;
+            if (!s.state) return;
+            const per = TARE_UNIT[item.unit];
+            const line = (cls, txt) => box.appendChild(mk('div', cls, txt));
+            if (s.state === 'empty') line('tare-warn', '⏳ معلّقة: ما في وزن مكتوب، فما انطرح شي. اكتب الوزن، أو اكبس ✕ للإلغاء');
+            else if (s.state === 'less') line('tare-warn', `⚠️ معلّقة: الوزن ${fmtG(s.gross)} أقل من وزن العلبة ${fmtG(s.cut)} — ما انطرح شي`);
+            else {
+                const sum = mk('div', 'tare-sum');
+                sum.appendChild(document.createTextNode(`الوزن ${fmtG(s.gross)}`));
+                tareUse[idx].forEach(u => {
+                    sum.appendChild(document.createTextNode(' − '));
+                    sum.appendChild(mk('bdi', '', u.name)); // الاسم ممكن يكون إنجليزي
+                    sum.appendChild(document.createTextNode(` ${fmtG(u.g * per)}${u.c > 1 ? ' × ' + u.c : ''}${s.mult !== 1 ? ' × ' + fmtG(s.mult) : ''}`));
+                });
+                sum.appendChild(document.createTextNode(` = ${fmtG(s.net)} ${TARE_UNIT_AR[item.unit]}`));
+                box.appendChild(sum);
+            }
+            // أخطاء شائعة: علبة مطروحة والوزن كله علب مسكّرة، أو الوزن مكتوب بالغرام بدل الكيلو
+            const unitSum = sumKs(idx, ADD_UNIT_KS), pkg = parseFloat(document.getElementById(`package-${idx}`).value) || 1;
+            if (s.state === 'on' && !unitSum && pkg !== 1) line('tare-warn', `⚠️ ما في وزن علبة مفتوحة بخانات ال${groupNames(idx).unit.many} — إذا كلهم مسكّرين اكبس ✕`);
+            if (unitSum >= 100) line('tare-warn', `⚠️ الوزن بينكتب بالكيلو: ${fmtG(unitSum)} كيلو؟ (1350 غرام = 1.35)`);
+        }
+        function setTareCount(idx, d, c) {
+            if (VIEW_ONLY) return;
+            const def = taresOf(idx).find(x => x.id === d.id) || d; // كل كبسة بتاخد آخر وزن محفوظ
+            const pos = tareUse[idx].findIndex(u => u.id === d.id);
+            const use = { id: def.id, name: def.name, g: def.g, c: Math.min(c, 20) };
+            if (c <= 0) { if (pos >= 0) tareUse[idx].splice(pos, 1); }
+            else if (pos >= 0) tareUse[idx][pos] = use;
+            else tareUse[idx].push(use);
+            calculateRow(idx);
+            refreshCardResults(idx);
+            renderCardExtras(idx);
+            if (navigator.vibrate) navigator.vibrate(12);
+        }
+        function toggleTareEdit() {
+            tareEditMode = !tareEditMode;
+            closeTareForm();
+            if (cardIdx !== null) renderCardExtras(cardIdx);
+        }
+        // أقل من 5 = كيلو (0.350)، وغير هيك غرام. غلط = null
+        function parseTareG(txt) {
+            let v = String(txt || '').trim().replace(/[٠-٩٫]/g, ch => AR_DIGITS[ch]).replace(/[،٬]/g, ',');
+            v = /^[1-9]\d{0,2},\d{3}$/.test(v) ? v.replace(',', '') : v.replace(',', '.'); // 1,100 = ألف ومية، 0,35 = فاصلة عشرية
+            if (!/^(\d+\.?\d*|\.\d+)$/.test(v)) return null;
+            const n = parseFloat(v), kg = n < 5, g = Math.round((kg ? n * 1000 : n) * 10) / 10;
+            return g > 0 && g <= TARE_MAX_G ? { g, kg } : null;
+        }
+        function openTareForm(id) {
+            if (VIEW_ONLY || cardIdx === null) return;
+            const d = id ? taresOf(cardIdx).find(x => x.id === id) : null;
+            tareFormId = d ? d.id : null;
+            document.getElementById('tareNameInput').value = d ? d.name : '';
+            document.getElementById('tareGInput').value = d ? d.g : '';
+            document.getElementById('tareForm').hidden = false;
+            document.getElementById('tareAddBtn').hidden = true;
+            updateTarePreview();
+            const g = document.getElementById('tareGInput');
+            document.getElementById('tareForm').scrollIntoView({ block: 'center' }); // الحفظ يبين فوق الشريط السفلي
+            g.focus({ preventScroll: true });
+            try { g.select(); } catch (e) {}
+        }
+        function closeTareForm() {
+            tareFormId = null;
+            const f = document.getElementById('tareForm');
+            if (f) { f.hidden = true; document.getElementById('tareAddBtn').hidden = false; }
+        }
+        function updateTarePreview() {
+            const raw = document.getElementById('tareGInput').value, p = parseTareG(raw);
+            const pv = document.getElementById('tarePreview');
+            pv.classList.toggle('bad', !!raw.trim() && !p);
+            pv.textContent = p ? `= ${fmtG(p.g)} غرام` + (p.kg ? ' (أقل من 5 بنقرأها كيلو)' : '') : raw.trim() ? 'اكتب رقم بس، مثلاً 350' : '';
+            return p;
+        }
+        function saveTareForm() {
+            if (VIEW_ONLY || cardIdx === null) return;
+            const idx = cardIdx, p = updateTarePreview();
+            if (!p) { showToast('اكتب وزن العلبة بالغرام، مثلاً 350', 'error'); document.getElementById('tareGInput').focus(); return; }
+            const name = document.getElementById('tareNameInput').value.replace(/\s+/g, ' ').trim().slice(0, 30) || 'علبة';
+            const id = tareFormId || 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            const list = taresOf(idx).map(x => Object.assign({}, x)), cur = list.find(x => x.id === id);
+            if (cur) { cur.name = name; cur.g = p.g; } else list.push({ id, name, g: p.g });
+            const saved = editExtras(idx, { tares: list });
+            const use = tareUse[idx].find(u => u.id === id);
+            if (use) { use.name = name; use.g = p.g; calculateRow(idx); } // مطروحة هلق: بتاخد الوزن الجديد
+            closeTareForm();
+            refreshCardResults(idx);
+            renderCardExtras(idx);
+            if (saved) showToast(`✅ انحفظ: ${name} ${fmtG(p.g)} غرام`, 'success');
+        }
+        function deleteTare(idx, id) {
+            if (VIEW_ONLY) return;
+            const d = taresOf(idx).find(x => x.id === id);
+            if (!d) return;
+            const used = tareUse[idx].some(u => u.id === id);
+            if (!confirm(`نحذف «${d.name} ${fmtG(d.g)} غرام» من ${inventoryData[idx].name}؟` + (used ? '\nهي مطروحة هلق، والطرح بينلغى معها.' : ''))) return;
+            editExtras(idx, { tares: taresOf(idx).filter(x => x.id !== id) });
+            if (used) { tareUse[idx] = tareUse[idx].filter(u => u.id !== id); calculateRow(idx); }
+            closeTareForm();
+            if (!taresOf(idx).length) tareEditMode = false;
+            refreshCardResults(idx);
+            renderCardExtras(idx);
+        }
+        function onCommentInput(el) {
+            if (VIEW_ONLY || cardIdx === null) return;
+            if (editExtras(cardIdx, { comment: el.value })) showSaveState(true);
+            fitComment();
+        }
+        function fitComment() {
+            const el = document.getElementById('icardComment');
+            if (!el || !el.scrollHeight) return;
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight + 4, 180) + 'px';
+        }
 
         // ═══════════ 🌙 الوضع الليلي ═══════════
         const DARK_LS = 'darkMode_v1';
@@ -3884,6 +4264,7 @@ function lockEditAgain() {
         });
         try { localStorage.setItem((window.BRANCH_ID==='marj'?'activeTab_marj_v1':'activeTab_v1'), which); } catch (e) {}
         if (which === 'shop' && window.refreshShopTab) window.refreshShopTab();
+        if (which === 'cards') refreshOpenCard(); // ممكن الصنف تعدّل من الجدول
         if (which === 'cards') { const ci = document.getElementById('cardSearchInput'); if (ci) setTimeout(() => { if (document.getElementById('itemCard').style.display === 'none') ci.focus(); }, 60); }
         if (which === 'history') renderHistoryTab();
         if (which === 'transfer' && window.renderTransferTab) window.renderTransferTab(true);

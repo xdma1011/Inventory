@@ -259,6 +259,7 @@
         <div class="op-live">
             <span class="op-expr" id="opExpr"></span>
             <span class="op-res" id="opRes"></span>
+            <span class="op-tare" id="opTare"></span>
         </div>
         <div class="op-diff empty" id="opDiff"></div>
         <button type="button" data-op="goUnit" class="op-nav op-unit">🔢<br>حبة</button>
@@ -409,6 +410,29 @@
                 <div class="icard-total">الناتج: <b id="icardTotal">0</b> <span id="icardUnit"></span></div>
                 <div class="icard-diff" id="icardDiff">—</div>
                 <div class="icard-prev-diff" id="icardPrevDiff"></div>
+            </div>
+            <!-- وزن العلبة الفاضية + تعليق: بأسفل البطاقة -->
+            <div class="icard-extras" id="icardExtras">
+                <div id="icardTare">
+                    <div class="tare-title">⚖️ وزن العلبة الفاضية</div>
+                    <div id="tareRows"></div>
+                    <div id="tareMsg" hidden></div>
+                    <div class="tare-btns edit-only">
+                        <button type="button" id="tareAddBtn" onclick="openTareForm()">➕ وزن علبة</button>
+                        <button type="button" id="tareEditBtn" onclick="toggleTareEdit()">⚙️ تعديل الأوزان</button>
+                    </div>
+                    <div class="tare-form" id="tareForm" onkeydown="if(event.key==='Enter' && event.target.tagName==='INPUT'){event.preventDefault(); saveTareForm();}" hidden>
+                        <input type="text" id="tareNameInput" maxlength="30" autocomplete="off" placeholder="الاسم (علبة)" aria-label="اسم العلبة">
+                        <input type="text" id="tareGInput" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="350" aria-label="وزن العلبة بالغرام" oninput="updateTarePreview()">
+                        <div class="tare-preview" id="tarePreview"></div>
+                        <button type="button" class="primary" onclick="saveTareForm()">✔ حفظ</button>
+                        <button type="button" onclick="closeTareForm()">إلغاء</button>
+                    </div>
+                </div>
+                <div id="icardCommentBox">
+                    <label class="tare-title" for="icardComment">💬 تعليق</label>
+                    <textarea id="icardComment" rows="1" maxlength="500" placeholder="اكتب تعليق لهالصنف — بينحفظ لحاله" oninput="onCommentInput(this)"></textarea>
+                </div>
             </div>
         </div>
         <div class="grid-view" id="gridView" style="display:none"></div>

@@ -3103,3 +3103,55 @@ body.view-only .view-only-badge { padding: 4px 10px; font-size: 11px; margin: 0;
 
 /* شاشة ضيقة جداً: عمود ثابت واحد (الاسم) عشان يضل مكان لخانات الإدخال */
 @media (max-width: 340px) { #inventoryTable .col-pinned2 { position: static !important; } }
+
+/* ═══════════ ⚖️ وزن العلبة الفاضية + 💬 التعليق (أسفل البطاقة) ═══════════ */
+.icard-extras { margin-top: 12px; padding-top: 10px; border-top: 2px dashed #eceff1; }
+.icard-extras [hidden], .tare-tag[hidden], .cmt-btn[hidden] { display: none !important; }
+.tare-title { display: block; font-size: 13px; font-weight: 800; color: #455a64; margin: 0 2px 5px; }
+.tare-row { display: flex; align-items: center; gap: 5px; border: 1.5px solid #e0e5ea; border-radius: 12px; padding: 4px 10px 4px 4px; margin-bottom: 5px; }
+.tare-row.on { border-color: #66bb6a; background: #e8f5e9; }
+.tare-name { flex: 1 1 auto; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.tare-name b { font-size: 14.5px; font-weight: 800; color: #263238; margin-inline-end: 6px; }
+.tare-name small { font-size: 12.5px; font-weight: 600; color: #607d8b; white-space: nowrap; }
+.tare-row.on small { color: #2e7d32; }
+.hang .tare-row.on { border-color: #ffb74d; background: #fff3e0; }
+.hang .tare-row.on small { color: #bf360c; }
+.icard-extras button { min-width: 40px; min-height: 40px; border: 1px solid #cfd8dc; background: #fff; color: #37474f; border-radius: 10px; padding: 0 10px; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+.icard-extras button:active { transform: scale(.96); }
+.icard-extras .tare-b { flex: 0 0 auto; padding: 0 6px; font-size: 18px; }
+.icard-extras .tare-b.sub { background: #fff3e0; border-color: #ffb74d; color: #bf360c; font-size: 14px; padding: 0 14px; }
+.icard-extras .tare-b.del { color: #c62828; border-color: #ef9a9a; font-size: 16px; }
+#tareMsg { margin: 2px 2px 7px; font-size: 13.5px; font-weight: 800; line-height: 1.7; }
+.tare-sum { color: #2e7d32; overflow-wrap: anywhere; }
+.tare-warn { color: #bf360c; background: #fff3e0; border-radius: 10px; padding: 5px 10px; margin-top: 4px; }
+.tare-btns { display: flex; gap: 6px; margin-bottom: 8px; }
+.tare-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f5f7fa; border-radius: 12px; padding: 8px; margin-bottom: 8px; }
+.tare-form input, #icardComment { width: 100%; min-width: 0; box-sizing: border-box; border: 1.5px solid #b0bec5; border-radius: 10px; background: #fff; color: #263238; font-family: inherit; font-size: 16px; padding: 8px 10px; min-height: 42px; }
+.tare-form input { font-weight: 700; text-align: center; }
+.tare-preview { grid-column: 1 / -1; min-height: 20px; font-size: 13.5px; font-weight: 800; color: #2e7d32; }
+.tare-preview.bad { color: #c62828; }
+.icard-extras .tare-form button.primary { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+#icardComment { display: block; resize: none; line-height: 1.5; }
+.cmt-btn { opacity: 1; min-width: 40px; min-height: 40px; margin: -12px 0; padding: 0; }
+.tare-tag { display: inline-block; font-size: 10.5px; font-weight: 800; color: #bf360c; background: #fff3e0; border-radius: 4px; padding: 0 5px; margin: 0 5px; vertical-align: middle; white-space: nowrap; }
+.tare-tag.hang { background: #ef6c00; color: #fff; }
+.gcard-tags { font-size: 11px; font-weight: 800; color: #ef6c00; white-space: nowrap; }
+.op-bar .op-tare { flex: 1 0 100%; text-align: left; font-size: 13px; font-weight: 700; color: #ffcc80; direction: rtl; }
+.op-bar .op-tare:empty { display: none; }
+.op-bar .op-tare.hang { color: #ff8a65; }
+body.dark .icard-extras { border-color: #2c3446; }
+body.dark .tare-title { color: #b0bec5; }
+body.dark .tare-row { border-color: #3a445c; }
+body.dark .tare-row.on { background: #1f3326; border-color: #388e3c; }
+body.dark .hang .tare-row.on { background: #3a2a18; border-color: #8d5a1f; }
+body.dark .tare-name b { color: #eceff1; }
+body.dark .tare-name small { color: #b0bec5; }
+body.dark .tare-row.on small, body.dark .tare-sum, body.dark .tare-preview:not(.bad) { color: #a5d6a7; }
+body.dark .tare-preview.bad { color: #ef9a9a; }
+body.dark .icard-extras button { background: #232a3a; color: #cfd8dc; border-color: #455a64; }
+body.dark .icard-extras .tare-b.sub { background: #4a3520; border-color: #8d5a1f; color: #ffe0b2; }
+body.dark .icard-extras .tare-b.del { color: #ef9a9a; border-color: #8e3b3b; }
+body.dark .hang .tare-row.on small { color: #ffcc80; }
+body.dark .tare-warn, body.dark .tare-tag:not(.hang) { background: #4a3520; color: #ffcc80; }
+body.dark .tare-form { background: #202638; }
+body.dark .tare-form input, body.dark #icardComment { background: #10131a; color: #eceff1; border-color: #3a445c; }
