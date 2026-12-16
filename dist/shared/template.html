@@ -62,6 +62,7 @@
             <button class="btn btn-sync edit-only" type="button" id="syncBtn" onclick="confirmSync()">🔄 Sync</button>
             <button class="btn btn-diffwa" type="button" onclick="sendDiffWhatsApp()">💬 إرسال الفروق للسوبر فايزر</button>
             <button class="btn btn-diffwa btn-negwa" type="button" onclick="sendNegativesWhatsApp()">⚠️ إرسال السوالب للسوبر فايزر</button>
+            <button class="btn btn-danger edit-only" type="button" onclick="confirmClearAll()">🗑️ Delete</button>
         </div>
 
         <!-- TOOLS PANEL (باقي الكبسات — مخفية لحد ما تنفتح) -->
@@ -89,7 +90,6 @@
                 <button class="btn btn-transfer2" onclick="exportLsFile()">💾 تصدير ملف</button>
                 <button class="btn btn-transfer2" onclick="importLsFile()">📂 استيراد ملف</button>
                 <input type="file" id="lsFileInput" accept=".txt,.json,text/plain,application/json,application/octet-stream" style="display:none" onchange="handleLsFile(this)">
-                <button class="btn btn-danger" onclick="confirmClearAll()">🗑️ مسح الكل (الجرد + النظام)</button>
                 <button class="btn btn-numpad" id="numpadToggle" onclick="toggleNumpad()">🔢 لوحة الأرقام</button>
                 <button class="btn btn-info" onclick="openScanner('search')">📷 مسح للبحث</button>
                 <button class="btn btn-success" onclick="openScanner('add')">➕ مسح وإضافة</button>

@@ -224,6 +224,8 @@ function lockEditAgain() {
             loadSavedData();
             inventoryData.forEach((_, i) => {
                 updateBatchDisplay(i);
+                fitTableRow(i);
+                unlockEmptyCells(i);
                 INPUT_NAMES.forEach(n => {
                     const el = document.getElementById(`${n}-${i}`);
                     if (el && el.value) el.title = el.value;
@@ -266,6 +268,8 @@ function lockEditAgain() {
             updateDiff(index);
             updatePrevDiffDisplay(index, total);
             updateGrandTotal();
+            fitTableRow(index);
+            unlockEmptyCells(index);
             triggerAutoSave();
         }
 
@@ -273,6 +277,7 @@ function lockEditAgain() {
         function onMinChange(index) {
             minValues[index] = parseFloat(document.getElementById(`min-${index}`).value) || 0;
             checkMinimum(index);
+            fitTableInput(document.getElementById(`min-${index}`));
             triggerAutoSave();
         }
         function checkMinimum(index) {
@@ -547,7 +552,7 @@ function lockEditAgain() {
         let pendingPasswordAction = 'clear';
         let pendingDeleteHistoryAt = null;
         function setPwText(title, msg) { document.getElementById('pwTitle').textContent = title; document.getElementById('pwMsg').textContent = msg; }
-        function confirmClearAll() { pendingPasswordAction = 'clear'; setPwText('🗑️ مسح الكل', 'بيمسح أرقام الجرد وبيانات النظام مع بعض، وما بينحفظوا بالأرشيف. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
+        function confirmClearAll() { pendingPasswordAction = 'clear'; setPwText('🗑️ Delete', 'بيمسح أرقام الجرد وبيانات النظام مع بعض، وما بينحفظوا بالأرشيف. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
         function confirmNewInventory() { pendingPasswordAction = 'newInventory'; setPwText('🆕 بدء جرد جديد', 'الجرد الحالي بينحفظ بالأرشيف وبعدها الجدول بيفضى. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
         function confirmDeleteHistoryEntry(archivedAt) {
             pendingPasswordAction = 'deleteHistory';
@@ -1147,6 +1152,7 @@ function lockEditAgain() {
                 const bf = document.getElementById(`batchf-${i}`);
                 if (bf) bf.value = batchFactors[factorKey(i)] !== undefined ? batchFactors[factorKey(i)] : '';
                 updateBatchDisplay(i);
+                unlockEmptyCells(i);
             });
             localStorage.removeItem(window.LS_KEY);
         }
@@ -1538,7 +1544,72 @@ function lockEditAgain() {
             }
             el.title = el.value; // tooltip للمدخلات الطويلة
             calculateRow(index);
-            if (document.activeElement === el) renderLive(index, el);
+            if (document.activeElement === el || opBarTarget === el) renderLive(index, el);
+        }
+
+        // ═══════════ كل رقم لازم يبين كامل بخانته ═══════════
+        // الخانات ضيقة (3 أرقام وبس)، فكان 161 يبين 16 والحساب صح. الخانة هلق بتوسع على قد اللي مكتوب فيها
+        let fitCtx = null;
+        function textWidthIn(el, cs) {
+            if (!fitCtx) fitCtx = document.createElement('canvas').getContext('2d');
+            fitCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+            return fitCtx.measureText(el.value).width;
+        }
+        function showCellEnd(el) {
+            // أطول من أكبر عرض مسموح: بنضل شايفين آخر شي انكتب
+            if (document.activeElement === el && el.selectionStart === el.value.length) el.scrollLeft = el.scrollWidth;
+        }
+        function fitTableInput(el) {
+            if (!el) return;
+            if (el.value.length < 3) { if (el.style.minWidth) el.style.minWidth = ''; return; }
+            const cs = getComputedStyle(el);
+            const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+            // خانات type=number فيها أسهم على الكمبيوتر، فبدها مساحة زيادة
+            const w = Math.ceil(textWidthIn(el, cs) * 1.08 + extra + (el.type === 'number' ? 18 : 4));
+            el.style.minWidth = Math.min(w, 170) + 'px';
+            showCellEnd(el);
+        }
+        function fitTableRow(index) {
+            INPUT_NAMES.concat('min', 'batchf', 'cartonsize').forEach(n => fitTableInput(document.getElementById(`${n}-${index}`)));
+        }
+        // البطاقات: الخانة بتاخد مكان خانتين أو أكثر لما الرقم يطول
+        function fitMirror(mi) {
+            const row = mi.parentElement;
+            if (!row || !row.clientWidth) return; // مش ظاهرة هلق — المراقب بيرجعلها لما تظهر
+            const single = row.children.length === 1;
+            const cs = getComputedStyle(mi), gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+            const colW = (row.clientWidth - gap * 4) / 5;
+            const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+            const need = mi.value ? textWidthIn(mi, cs) * 1.08 + extra + 2 : 0;
+            let span = 1;
+            while (span < 5 && span * colW + (span - 1) * gap < need) span++;
+            const want = single || span === 1 ? '' : 'span ' + span;
+            if (mi.style.gridColumn !== want) mi.style.gridColumn = want;
+            showCellEnd(mi);
+        }
+        const fitRowObserver = typeof ResizeObserver === 'undefined' ? null
+            : new ResizeObserver(list => list.forEach(x => [...x.target.children].forEach(fitMirror)));
+        function fitAllCells() {
+            inventoryData.forEach((_, i) => fitTableRow(i));
+            document.querySelectorAll('input[id^="cinput"]').forEach(fitMirror);
+        }
+        // الخط الحقيقي بينزل بعد الصفحة وعرضه غير، والخط بيكبر عالشاشة الصغيرة
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (document.getElementById('input1-0')) fitAllCells(); });
+        let fitTimer = null, fitWidth = window.innerWidth;
+        window.addEventListener('resize', () => {
+            if (window.innerWidth === fitWidth) return;
+            fitWidth = window.innerWidth;
+            clearTimeout(fitTimer); fitTimer = setTimeout(fitAllCells, 150);
+        });
+        // خانة فاضية أو صفر ما بتنقفل أبداً
+        function unlockEmptyCells(index) {
+            if (VIEW_ONLY) return;
+            INPUT_NAMES.forEach(n => ['', 'c'].forEach(pre => {
+                const el = document.getElementById(`${pre}${n}-${index}`);
+                if (el && el.readOnly && !cellHasValue(el)) { el.readOnly = false; el.classList.remove('cell-locked'); }
+            }));
+            const bf = document.getElementById(`batchf-${index}`);
+            if (bf && document.activeElement !== bf) bf.readOnly = cellHasValue(bf);
         }
 
         // ═══════════ معامل التحويل إلى باتش ═══════════
@@ -1560,7 +1631,7 @@ function lockEditAgain() {
             else delete batchFactors[factorKey(index)];
             saveBatchFactors();
             calculateRow(index);
-            if (document.activeElement === el) renderLive(index, el);
+            if (document.activeElement === el || opBarTarget === el) renderLive(index, el);
         }
         function saveBatchFactors() {
             try { localStorage.setItem(BATCH_LS_KEY, JSON.stringify(batchFactors)); } catch (e) { console.error(e); }
@@ -1592,7 +1663,7 @@ function lockEditAgain() {
             });
         }
         function unlockFactor(el) { el.readOnly = false; el.classList.add('unlocked'); el.focus(); try { el.select(); } catch (e) {} if (typeof maybeOpenPadAfterUnlock === 'function') maybeOpenPadAfterUnlock(el); }
-        function lockFactor(el) { el.readOnly = true; el.classList.remove('unlocked'); }
+        function lockFactor(el) { el.readOnly = VIEW_ONLY || cellHasValue(el); el.classList.remove('unlocked'); }
 
         // ═══════════ تصدير CSV لكل شيت جرد (جاهز لاستيراد Foodics) ═══════════
         function findPageIndex(entry) {
@@ -2255,8 +2326,9 @@ function lockEditAgain() {
             const diff = liveDiffInfo(index);
             const opExpr = document.getElementById('opExpr');
             const opRes = document.getElementById('opRes');
-            if (opExpr) { opExpr.textContent = expr; opExpr.classList.toggle('empty', !expr); }
+            if (opExpr) { opExpr.textContent = expr; opExpr.classList.toggle('empty', !expr); opExpr.classList.toggle('long', expr.length > 9); }
             if (opRes) opRes.textContent = '= ' + resTxt + ' ' + unit;
+            if (opExpr) opExpr.scrollLeft = opExpr.scrollWidth; // آخر رقم انكتب دايماً ظاهر
             const opDiff = document.getElementById('opDiff');
             if (opDiff) {
                 const sys = systemData[inventoryData[index].sku.toLowerCase()];
@@ -2326,7 +2398,7 @@ function lockEditAgain() {
             const v = (el.value || '').trim();
             return v !== '' && /[1-9]/.test(v); // غير فارغة وفيها رقم غير الصفر
         }
-        function lockExprCell(el) { el.readOnly = true; el.classList.add('cell-locked'); }
+        function lockExprCell(el) { if (!cellHasValue(el)) return; el.readOnly = true; el.classList.add('cell-locked'); }
         function unlockExprCell(el) { el.readOnly = false; el.classList.remove('cell-locked'); el.focus(); try { el.select(); } catch (e) {} }
         function jumpToSearch() {
             // لا تخطف التركيز إذا كنا بتبويب البطاقات — بحث البطاقات هو الهدف هناك
@@ -2498,6 +2570,50 @@ function lockEditAgain() {
         });
 
         // ═══════════ فتح اللوحة يدوياً لخانة محددة (يعمل حتى لو مفتاح اللوحة مطفي) ═══════════
+        // الخانة اللي عم تكتب فيها لازم تضل ظاهرة فوق اللوحة (جدول أو بطاقة)، مش مخفية وراها
+        let revealTimer = null;
+        function revealAbovePad(el) {
+            clearTimeout(revealTimer);
+            revealTimer = setTimeout(() => {
+                const bar = document.getElementById('opBar');
+                if (opBarTarget !== el || !bar.classList.contains('show') || bar.classList.contains('anchored')) return;
+                const rect = x => x.getBoundingClientRect();
+                const pageBy = y => window.scrollBy({ top: y, behavior: 'instant' });
+                // مكان اللوحة النهائي (هي لسا عم تطلع بحركة، فمكانها الحالي مش المعتمد)
+                const barTop = window.innerHeight - parseFloat(getComputedStyle(bar).bottom) - bar.offsetHeight;
+                document.body.style.paddingBottom = (window.innerHeight - barTop + 20) + 'px'; // مساحة عشان الصفحة تقدر تطلع
+                const limit = barTop - 12;
+                const box = el.closest('.table-container');
+                if (box) {
+                    const head = box.querySelector('thead');
+                    // عنوان القسم لازق تحت الترويسة، فهو كمان بياخد من المساحة
+                    const sec = box.querySelector('tr.section-row:not(.hidden) td');
+                    const topH = head.offsetHeight + (sec ? sec.offsetHeight : 0);
+                    // الصفحة: ترويسة الجدول + صف على الأقل فوق اللوحة
+                    const room = rect(box).top + topH + el.offsetHeight + 30 - limit;
+                    if (room > 0) pageBy(room);
+                    // الجدول: الخانة بنص المسافة بين الترويسة واللوحة
+                    const mid = (Math.max(rect(head).top + topH, 0) + limit) / 2;
+                    box.scrollTop += rect(el).top + el.offsetHeight / 2 - mid;
+                    // وبالعرض: مش ورا الأعمدة الثابتة (الاسم والفرق)
+                    const pins = [...el.closest('tr').querySelectorAll('.col-pinned, .col-pinned2')].filter(p => getComputedStyle(p).position === 'sticky');
+                    const edge = Math.min(rect(box).right, ...pins.map(p => rect(p).left)) - 8;
+                    if (rect(el).right > edge) box.scrollLeft += rect(el).right - edge;
+                    else if (rect(el).left < rect(box).left + 8) box.scrollLeft += rect(el).left - rect(box).left - 8;
+                }
+                if (rect(el).bottom > limit) pageBy(rect(el).bottom - limit);
+            }, 130);
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            const bar = document.getElementById('opBar');
+            if (bar) new MutationObserver(() => {
+                const open = bar.classList.contains('show') && !bar.classList.contains('anchored');
+                document.body.classList.toggle('pad-open', open);
+                if (!open) document.body.style.paddingBottom = '';
+            }).observe(bar, { attributes: true, attributeFilter: ['class'] });
+            // لو اللوحة طولت (معادلة طويلة نزلت سطر) الخانة بتضل فوقها
+            if (bar && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (opBarTarget) revealAbovePad(opBarTarget); }).observe(bar);
+        });
         function openPadFor(el) {
             if (!el) return;
             const bar = document.getElementById('opBar');
@@ -2525,8 +2641,7 @@ function lockEditAgain() {
                 if (typeof positionOpBarUnder === 'function') positionOpBarUnder(el);
             } else {
                 clearAnchorInline(bar);
-                const row = el.closest('tr');
-                if (row) setTimeout(() => { try { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {} }, 120);
+                revealAbovePad(el);
             }
             const r = el.closest('tr[data-index]');
             if (r && typeof renderLive === 'function') renderLive(parseInt(r.dataset.index), el);
@@ -3191,6 +3306,8 @@ function lockEditAgain() {
                 mi.addEventListener('dblclick', () => unlockCardCell(k, idx));
                 row.appendChild(mi);
             }
+            [...row.children].forEach(fitMirror);
+            if (fitRowObserver) fitRowObserver.observe(row);
         }
 
         // ═══════════ 🔲 عرض الشبكة (بطاقتين بالصف — للمراجعة السريعة) ═══════════
@@ -3313,7 +3430,8 @@ function lockEditAgain() {
             src.value = mi.value;
             onExprInput(src, idx); // نفس محرك الحساب حرفياً
             refreshCardResults(idx);
-            if (document.activeElement === mi) renderLive(idx, mi);
+            fitMirror(mi);
+            if (document.activeElement === mi || opBarTarget === mi) renderLive(idx, mi);
         }
         function lockCardCell(k, idx) {
             const mi = document.getElementById(`cinput${k}-${idx}`);
@@ -3371,6 +3489,7 @@ function lockEditAgain() {
         }
         const srcCell = (idx, k) => document.getElementById(`input${k}-${idx}`);
         function setCellLocked(el, locked) {
+            locked = locked && cellHasValue(el);
             el.readOnly = locked;
             el.classList.toggle('cell-locked', locked);
             if (!locked) { el.style.background = ''; el.style.cursor = ''; }
@@ -3701,10 +3820,7 @@ function lockEditAgain() {
                     } else {
                         clearAnchorInline(bar);
                         // أنزل الصف ليجلس فوق اللوحة مباشرة بدل ما يكون العين فوق والأصابع تحت
-                        const row = e.target.closest('tr');
-                        if (row) setTimeout(() => {
-                            try { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
-                        }, 120);
+                        revealAbovePad(e.target);
                     }
                 }
             });
@@ -3961,12 +4077,14 @@ function lockEditAgain() {
         }
 
         function makeLockable(inp) {
-            inp.readOnly = true; inp.classList.add("locked"); inp.title = "انقر مرتين للتعديل";
+            // فاضية أو صفر: مفتوحة على طول. فيها رقم: دبل كليك للتعديل
+            const lock = () => { const on = VIEW_ONLY || cellHasValue(inp); inp.readOnly = on; inp.classList.toggle("locked", on); inp.title = on ? "انقر مرتين للتعديل" : ""; };
+            lock();
             const unlock = () => { inp.readOnly = false; inp.classList.remove("locked"); inp.focus(); inp.select && inp.select(); };
             inp.addEventListener("dblclick", unlock);
             let lastTap = 0;
             inp.addEventListener("touchend", e => { const now = Date.now(); if (now - lastTap < 350) { e.preventDefault(); unlock(); } lastTap = now; });
-            inp.addEventListener("blur", () => { inp.readOnly = true; inp.classList.add("locked"); });
+            inp.addEventListener("blur", lock);
         }
 
         function render() {

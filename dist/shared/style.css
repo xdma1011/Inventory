@@ -3036,6 +3036,7 @@ body.dark .trf-lines { color: #b0bec5; }
 .main-actions .btn-foodics { grid-column: 1 / -1; background: linear-gradient(135deg, #5e35b1, #7e57c2); display: flex; font-size: 14.5px; }
 .main-actions .btn-upload, .main-actions .btn-newinv, .main-actions .btn-foodcount, .main-actions .btn-sync { grid-column: span 3; }
 .main-actions .btn-diffwa { grid-column: span 6; }
+.main-actions .btn-danger { grid-column: 1 / -1; }
 .btn-upload { background: #fff3e0; color: #bf360c; border: 1.5px solid #ffb74d; }
 .btn-newinv { background: linear-gradient(135deg, #fbc02d, #ffd54f); }
 .btn-foodcount { background: linear-gradient(135deg, #00695c, #00897b); color: #fff; }
@@ -3063,6 +3064,16 @@ body.dark .save-pill:not(.bad) { background: #1f3326; color: #a5d6a7; }
 
 /* لوحة الأرقام: اللي عم ينكتب واضح وكبير على اللوحة نفسها */
 .op-bar .op-expr { font-size: 26px; font-weight: 900; color: #fff; }
+.op-bar .op-live, .op-bar.card-compact .op-live { flex-wrap: wrap; row-gap: 2px; min-height: 50px; box-sizing: border-box; padding: 2px 10px; }
+/* اللوحة على قد الشاشة: كانت أطول من الشاشات القصيرة، فالرقم اللي فوقها ما كان يبين */
+.op-bar:not(.anchored) button:not(.op-nav), .op-bar.card-compact:not(.anchored) .op-nav { height: 46px; height: clamp(32px, 5.8vh, 48px); height: clamp(32px, 5.8dvh, 48px); min-height: 0; padding: 0; line-height: 1; }
+/* نفس المعلومات مكتوبة على اللوحة، فالشريحة اللي فوق بتخلي المكان للجدول */
+body.pad-open .active-chip.show { top: -90px; }
+/* الخانة بتوسع فوراً مع الرقم، بدون حركة بتخليه مقصوص للحظة */
+#inventoryTable input { transition: background .2s, border-color .2s, box-shadow .2s; }
+.op-bar .op-expr { flex: 1 1 auto; max-width: 100%; min-width: 0; }
+.op-bar .op-res { margin-inline-start: auto; }
+.op-bar .op-expr.long { font-size: 21px; }
 .op-bar .op-item, .op-bar.card-compact .op-item { font-size: 15px; }
 .op-bar .op-diff { direction: rtl; font-size: 15px; }
 .op-bar .op-diff b { font-size: 18px; }
@@ -3089,3 +3100,6 @@ body.dark .save-pill:not(.bad) { background: #1f3326; color: #a5d6a7; }
 .header-left h1 { font-size: 15px; white-space: nowrap; }
 .header .build-stamp { margin: 0; font-size: 11px; }
 body.view-only .view-only-badge { padding: 4px 10px; font-size: 11px; margin: 0; }
+
+/* شاشة ضيقة جداً: عمود ثابت واحد (الاسم) عشان يضل مكان لخانات الإدخال */
+@media (max-width: 340px) { #inventoryTable .col-pinned2 { position: static !important; } }
