@@ -23,7 +23,7 @@
         const has = typeof systemData !== 'undefined' && systemData && Object.keys(systemData).length > 0;
         document.getElementById('trfNote').innerHTML = has
             ? '✅ الأرصدة من ملف المستويات المرفوع بتاب الجرد'
-            : '⚠️ ارفع ملف مستويات المخزون أول من تاب «الجرد» (📤 بيانات النظام) وبعدين ارجع هون';
+            : '⚠️ ارفع ملف مستويات المخزون أول من تاب «الجرد» (📤 ارفع ملف النظام) وبعدين ارجع هون';
         document.getElementById('trfNote').className = 'trf-panel trf-note ' + (has ? 'ok' : 'warn');
         document.getElementById('trfRule').innerHTML = '<b>القاعدة:</b> بنحوّل أقل عدد وحدات كاملة بحيث الرصيد بعد التحويل يصير:<br>' +
             TRANSFER_ITEMS.map(it => `• ${it.name}: <b>${fmt(it.minLeft)}</b> حبة على الأقل (${it.unit} = ${fmt(it.per)} حبة)` +
@@ -65,6 +65,9 @@
         a.href = url; a.download = `transfer_${new Date().toISOString().slice(0, 10)}.csv`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 3000);
+        // بعد ما ينزل الملف: صفحة التحويلات بفوديكس مباشرة
+        const transfersUrl = 'https://console.foodics.com/inventory/transfers';
+        setTimeout(() => { if (!window.open(transfersUrl, '_blank')) location.href = transfersUrl; }, 500);
     };
 
     document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('bn-transfer'); if (b) b.style.display = ''; });

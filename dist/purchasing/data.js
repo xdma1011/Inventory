@@ -75,9 +75,9 @@ const PURCHASING_BRANCHES = {
         icon: '🏬',
         lsKey: 'purchasing_qty_central_v1',
         items: [
-            { sku: 'sk-0042', name: 'صحن كشري - طبق', unit: 'PC', min: 6000, supplier: '', location: '' },
+            { sku: 'sk-0042', name: 'صحن كشري - طبق', unit: 'PC', min: 4500, supplier: '', location: '' },
             { sku: 'sk-0095', name: 'اغطية صحن كشري', unit: 'PC', min: 5400, supplier: '', location: '' },
-            { sku: 'sk-0091', name: 'صحن ام علي', unit: 'PC', min: 1000, supplier: '', location: '' },
+            { sku: 'sk-0091', name: 'صحن ام علي', unit: 'PC', min: 500, supplier: '', location: '' },
             { sku: 'sk-0092', name: 'صحن بشاميل - صحن باشميل', unit: 'PC', min: 1000, supplier: '', location: '' }
         ]
     }

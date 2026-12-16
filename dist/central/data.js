@@ -15,6 +15,14 @@ const batchDefaults = {};
 // صورة الفروقات: هالأصناف (بالحبة — صحون وتعبئة وماتركس ومياه) بتطلع أول شي، وبعدها باقي المواد
 const diffPhotoPriority = ['sk-0042', 'sk-0092', 'sk-0091'];
 
+// مشتريات المركزي (تبويب «المشتريات»): min = الحد الأدنى بالحبة، pack = كم حبة بالكرتونة (الشراء بيتقرّب لكراتين كاملة)
+const shopCatalog = [
+            { sku: 'sk-0042', name: 'صحن كشري', unit: 'PC', min: 15 * 300, pack: 300 },
+            { sku: 'sk-0095', name: 'اغطية صحن كشري', unit: 'PC', min: 5400, pack: 300 },
+            { sku: 'sk-0091', name: 'صحن ام علي', unit: 'PC', min: 500, pack: 1000 },
+            { sku: 'sk-0092', name: 'صحن بشاميل', unit: 'PC', min: 1000, pack: 500 }
+        ];
+
 const countSheets = [
             { id: 'central', title: '🧾 جرد المستودع المركزي', icon: '🧾', items: [
                 { n: 'صحن كشري - طبق', s: 'sk-0042' },

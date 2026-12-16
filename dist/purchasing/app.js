@@ -388,8 +388,10 @@ function sendCombinedWA() {
 function sendWhatsApp(text, number, label) {
     if (typeof openWhatsAppSend === 'function') return openWhatsAppSend(text, number, label);
     const url = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
-    const w = window.open(url, '_blank');
-    if (!w) location.href = url;
+    // تبويب جديد دايماً — صفحة الجرد ما بتنتقل من مكانها
+    const a = document.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
 }
 function copyCombined(btn) {
     if (!combinedOrder) return;

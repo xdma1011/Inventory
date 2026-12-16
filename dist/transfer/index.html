@@ -52,7 +52,7 @@
 
     <div id="items"><div class="empty">ارفع الملف عشان ينحسب التحويل</div></div>
 
-    <button class="dl-btn" id="dlBtn" disabled onclick="downloadTransfer()">📥 تنزيل ملف التحويل لفوديكس</button>
+    <button class="dl-btn" id="dlBtn" disabled onclick="downloadTransfer()">📥 نزّل ملف التحويل وافتح فوديكس</button>
 </div>
 
 <script>
@@ -203,6 +203,9 @@ function downloadTransfer() {
     a.href = url; a.download = `transfer_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 3000);
+    // بعد ما ينزل الملف: صفحة التحويلات بفوديكس مباشرة
+    const transfersUrl = 'https://console.foodics.com/inventory/transfers';
+    setTimeout(() => { if (!window.open(transfersUrl, '_blank')) location.href = transfersUrl; }, 500);
 }
 </script>
 <script>document.write('<script src="../shared/version-stamp.js?v=' + Date.now() + '"><\/script>');</script>

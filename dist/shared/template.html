@@ -34,51 +34,48 @@
         <!-- HEADER -->
         <div class="header">
             <div class="header-left">
-                <h1 id="brandTitle">📦 نظام الجرد التفاعلي — الجاردنز</h1>
+                <h1 id="brandTitle">🏪 الجاردنز</h1>
                 <div id="buildStamp" class="build-stamp"></div>
             </div>
-            <div class="header-badge" id="brandBadge">🏪 Gardens</div>
             <button type="button" class="view-only-badge" onclick="confirmUnlockEdit()">🔒 عرض فقط — اضغط لفتح التعديل</button>
         </div>
 
-        <!-- UPLOAD -->
-        <div class="upload-section">
-            <span>📤 بيانات النظام:</span>
-            <input type="file" id="systemFile" multiple onchange="uploadSystemData()"
-                accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
-            <button class="btn btn-info" onclick="uploadSystemData()">🔄 تحميل</button>
-            <button class="btn btn-warning" onclick="togglePasteBox()">📋 لصق</button>
-            <button class="btn btn-danger" onclick="clearSystemData()">❌ مسح</button>
-        </div>
-        <div class="foodics-row"><a class="btn btn-foodics" id="foodicsLevelsLink" href="https://console.foodics.com/reports/inventory-levels" target="_blank" rel="noopener">🔗 افتح مستويات المخزون بفوديكس (لتنزيل الملف)</a></div>
-        <div class="paste-sys" id="pasteSysBox" style="display:none">
-            <textarea id="pasteSysArea" placeholder="افتح ملف CSV بأي تطبيق نصوص، انسخ محتواه كاملاً والصقه هنا&#10;Name,SKU,Barcode,Storage Unit,Quantity&#10;بندق,sk-0062,,G,600"></textarea>
-            <button class="btn btn-info" onclick="pasteSystemData()">✔ اقرأ الملصوق</button>
-            <button class="btn btn-success" onclick="pasteSystemData(true)">➕ أضف للموجود (دمج)</button>
-        </div>
-
-        <!-- CONTROLS -->
+        <!-- CONTROLS: البحث + كبسات الإخفاء + الكبسات الرئيسية -->
         <div class="controls">
             <div class="search-box">
                 <input type="text" id="searchInput" placeholder="🔍 بحث عن مادة أو SKU...">
                 <button type="button" class="mic-btn" id="micBtn" onclick="startVoiceSearch()" title="بحث صوتي">🎤</button>
             </div>
-            <button class="btn btn-tools" id="toolsToggle" onclick="toggleTools()">⚙️ الأدوات</button>
-            <div class="diffphoto-row">
-                <button class="btn btn-diffphoto" type="button" onclick="exportDiffPhoto('download')">🖼️ تنزيل صورة الفروقات</button>
-                <button class="btn btn-diffphoto" type="button" id="diffShareBtn" style="display:none" onclick="exportDiffPhoto('share')">📤 مشاركة الفروق</button>
-                <button class="btn btn-diffwa" type="button" onclick="sendDiffWhatsApp()">💬 إرسال الفروق للسوبر فايزر (واتساب)</button>
-                <button class="btn btn-diffwa btn-negwa" type="button" onclick="sendNegativesWhatsApp()">⚠️ إرسال السوالب للسوبر فايزر (واتساب)</button>
-                <button class="btn btn-diffwa btn-oddwa" type="button" onclick="openOddModal()">🚩 أرقام غير منطقية</button>
+            <div class="toggle-row">
+                <button class="btn btn-toggle" type="button" id="mainToggle" onclick="toggleMainActions()">⭐ الرئيسية <i>▾</i></button>
+                <button class="btn btn-toggle" type="button" id="toolsToggle" onclick="toggleTools()">⚙️ باقي الكبسات <i>▾</i></button>
+                <span class="save-pill" id="savePill">💾 <b id="lastSave">حفظ لحظي</b></span>
             </div>
         </div>
+        <div class="main-actions" id="mainActions">
+            <a class="btn btn-foodics" id="foodicsLevelsLink" href="https://console.foodics.com/reports/inventory-levels" target="_blank" rel="noopener">🔗 افتح مستويات المخزون بفوديكس (لتنزيل الملف)</a>
+            <button class="btn btn-upload edit-only" type="button" onclick="document.getElementById('systemFile').click()">📤 ارفع ملف النظام</button>
+            <input type="file" id="systemFile" multiple hidden onclick="this.value=''" onchange="uploadSystemData()"
+                accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
+            <button class="btn btn-newinv edit-only" type="button" onclick="confirmNewInventory()">🆕 جرد جديد</button>
+            <button class="btn btn-foodcount edit-only" type="button" onclick="exportForFoodics()" title="ينزّل ملف CSV وملف Excel ويفتح صفحة الجرد بفوديكس">📦 الجرد لفودكس</button>
+            <button class="btn btn-sync edit-only" type="button" id="syncBtn" onclick="confirmSync()">🔄 Sync</button>
+            <button class="btn btn-diffwa" type="button" onclick="sendDiffWhatsApp()">💬 إرسال الفروق للسوبر فايزر</button>
+            <button class="btn btn-diffwa btn-negwa" type="button" onclick="sendNegativesWhatsApp()">⚠️ إرسال السوالب للسوبر فايزر</button>
+        </div>
 
-        <!-- TOOLS PANEL (قابلة للطي — الأزرار كلها هنا) -->
+        <!-- TOOLS PANEL (باقي الكبسات — مخفية لحد ما تنفتح) -->
         <div class="tools-panel" id="toolsPanel">
             <div class="tools-search-wrap">
-                <input type="text" id="toolsSearchInput" placeholder="🔍 بحث عن كبسة... (مثلاً: مزامنة)" oninput="filterToolsButtons()" autocomplete="off">
+                <input type="text" id="toolsSearchInput" placeholder="🔍 بحث عن كبسة... (مثلاً: استيراد)" oninput="filterToolsButtons()" autocomplete="off">
+            </div>
+            <div class="controls diffphoto-row">
+                <button class="btn btn-diffphoto" type="button" onclick="exportDiffPhoto('download')">🖼️ تنزيل صورة الفروقات</button>
+                <button class="btn btn-diffphoto" type="button" id="diffShareBtn" style="display:none" onclick="exportDiffPhoto('share')">📤 مشاركة الفروق</button>
+                <button class="btn btn-oddwa" type="button" onclick="openOddModal()">🚩 أرقام غير منطقية</button>
             </div>
             <div class="controls tools-controls">
+                <button class="btn btn-warning" onclick="togglePasteBox()">📋 لصق بيانات النظام</button>
                 <button class="btn btn-sort" onclick="sortByVariance()">⬆⬇ ترتيب حسب الفرق</button>
                 <button class="btn btn-reset-sort" onclick="resetSort()">↩ إعادة الترتيب الأصلي</button>
                 <button class="btn btn-success" onclick="exportToText()">📄 نص</button>
@@ -92,14 +89,17 @@
                 <button class="btn btn-transfer2" onclick="exportLsFile()">💾 تصدير ملف</button>
                 <button class="btn btn-transfer2" onclick="importLsFile()">📂 استيراد ملف</button>
                 <input type="file" id="lsFileInput" accept=".txt,.json,text/plain,application/json,application/octet-stream" style="display:none" onchange="handleLsFile(this)">
-                <button class="btn btn-danger" onclick="confirmClearAll()">🗑️ مسح</button>
+                <button class="btn btn-danger" onclick="confirmClearAll()">🗑️ مسح الكل (الجرد + النظام)</button>
                 <button class="btn btn-numpad" id="numpadToggle" onclick="toggleNumpad()">🔢 لوحة الأرقام</button>
                 <button class="btn btn-info" onclick="openScanner('search')">📷 مسح للبحث</button>
                 <button class="btn btn-success" onclick="openScanner('add')">➕ مسح وإضافة</button>
                 <button class="btn btn-info" onclick="openBarcodeManager()">🔗 إدارة الباركودات</button>
-                <button class="btn btn-primary" id="syncBtn" data-search="مزامنة سحابة تحديث sync" onclick="confirmSync()">🔄 Sync</button>
                 <button class="btn btn-dark" data-search="قفل lock" onclick="lockEditAgain()">🔒 قفل التعديل</button>
-                <button class="btn btn-newinv" onclick="confirmNewInventory()">🆕 جرد جديد</button>
+            </div>
+            <div class="paste-sys" id="pasteSysBox" style="display:none">
+                <textarea id="pasteSysArea" placeholder="افتح ملف CSV بأي تطبيق نصوص، انسخ محتواه كاملاً والصقه هنا&#10;Name,SKU,Barcode,Storage Unit,Quantity&#10;بندق,sk-0062,,G,600"></textarea>
+                <button class="btn btn-info" onclick="pasteSystemData()">✔ اقرأ الملصوق</button>
+                <button class="btn btn-success" onclick="pasteSystemData(true)">➕ أضف للموجود (دمج)</button>
             </div>
             <div class="csv-bar" id="csvBar"><!-- يُملأ ديناميكياً من countSheets --></div>
         </div>
@@ -140,51 +140,6 @@
             </table>
         </div>
 
-        <!-- SUMMARY -->
-        <div class="summary-group">
-            <!-- Matrix group -->
-            <div class="summary-pair">
-                <div class="pair-label">MATRIX</div>
-                <div class="summary-card matrix-total">
-                    <div class="s-label">🥤 مجموع الماتركس (جرد)</div>
-                    <div class="s-value" id="matrixTotal">0</div>
-                </div>
-                <div class="summary-card matrix-diff">
-                    <div class="s-label">📊 فرق الماتركس</div>
-                    <div class="s-value" id="matrixDiff">0</div>
-                </div>
-                <div class="summary-card matrix-boxes">
-                    <div class="s-label">📦 مجموع الصناديق (أول 4)</div>
-                    <div class="s-value" id="matrixBoxes">0</div>
-                </div>
-                <button class="matrix-photo-btn" onclick="exportMatrixPhoto()">📸 صورة فرق الماتركس</button>
-            </div>
-            <button class="summary-collapse-btn" id="summaryCollapseBtn" onclick="toggleSummaryCollapse()">📊 إخفاء الملخص</button>
-            <!-- Water group (مخفي: المياه صارت ضمن الماتركس) -->
-            <div class="summary-pair" id="waterGroup">
-                <div class="pair-label">WATER</div>
-                <div class="summary-card water-total">
-                    <div class="s-label">💧 مجموع المياه (جرد)</div>
-                    <div class="s-value" id="waterTotal">0</div>
-                </div>
-                <div class="summary-card water-diff">
-                    <div class="s-label">📊 فرق المياه</div>
-                    <div class="s-value" id="waterDiff">0</div>
-                </div>
-                <div class="summary-card water-total">
-                    <div class="s-label">📦 صناديق المياه (أول 4)</div>
-                    <div class="s-value" id="waterBoxes">0</div>
-                </div>
-            </div>
-            <!-- معلومات الحالة (مصغّرة) -->
-            <div class="mini-status">
-                <span>📊 <b id="itemCount">0</b> مادة</span>
-                <span>💻 <b id="systemStatus">غير متصل</b></span>
-                <span>💾 <b id="lastSave">لم يتم الحفظ</b></span>
-                <span>🔄 <b id="autoSaveStatus">تلقائي مفعل</b></span>
-            </div>
-        </div>
-
         <div class="grand-total" id="grandTotal" style="display:none">📊 المجموع الكلي للجرد: 0</div>
         <div class="system-total" id="systemTotal" style="display:none">💻 المجموع الكلي من النظام: 0</div>
         <div class="diff-summary" id="diffSummary" style="display:none">
@@ -210,7 +165,11 @@
             <div class="buybox need">
                 <div class="bb-head"><h2>🚨 لازم تشتري — تحت الحد الأدنى</h2><span class="lbl" id="needCount"></span></div>
                 <div id="otherShopList"></div>
-                <div class="bb-foot">كل صنف نزل عن حده الأدنى بيظهر هون تلقائيًا، مقسوم حسب التصنيف · حدّد «الحد الأدنى» من بطاقة الصنف تحت</div>
+                <div class="need-btns" id="needBtns">
+                    <button type="button" onclick="copyShopList(this)">📋 نسخ القائمة</button>
+                    <button type="button" class="wa" onclick="sendShopList()">💬 إرسال واتساب</button>
+                </div>
+                <div class="bb-foot">أي صنف بنزل عن حده الأدنى بيظهر هون لحاله — الحد من بطاقة الصنف تحت، أو من عمود «الحد الأدنى» بجدول الجرد لباقي المواد</div>
             </div>
             <div class="buybox om">
                 <div class="bb-head">
@@ -241,6 +200,7 @@
                 <b>⚠️ تنبيه جرد:</b> <span id="negTxt"></span><br>
                 الرصيد السالب معناه إن المبيعات المسجلة في فوديكس أكثر من المخزون المُدخل — محتاج جرد فعلي وتسوية.
             </div>
+            <section id="sec-central" class="hidden"><div class="sec-title"><span class="em">🏬</span><h2>صحون من المركزي</h2><span class="count" id="cnt-central"></span></div><div class="central-note" id="centralNote"></div><div id="centralList"></div></section>
             <div class="shop-footer">الأصناف والكميات تُقرأ تلقائيًا من ملف النظام المرفوع في تبويب «📋 الجرد»<br>إعداداتك (صحون اليوم، غرامات الصحن، الحدود الدنيا) محفوظة على جهازك · الكيلو يتحول جرامات تلقائيًا</div>
         </div>
     </div>
@@ -482,7 +442,7 @@
         <div class="trf-panel trf-note" id="trfNote"></div>
         <div class="trf-panel trf-rule" id="trfRule"></div>
         <div id="trfItems"></div>
-        <button class="trf-dl" id="trfDl" disabled onclick="downloadTransferCsv()">📥 تنزيل ملف التحويل لفوديكس</button>
+        <button class="trf-dl" id="trfDl" disabled onclick="downloadTransferCsv()">📥 نزّل ملف التحويل وافتح فوديكس</button>
     </div>
 
     <!-- ═══════════ تبويب الجرودات السابقة ═══════════ -->
@@ -513,7 +473,7 @@
 
     <!-- قائمة المزيد -->
     <div class="more-menu" id="moreMenu">
-        <button onclick="toggleMoreMenu(); toggleTools()">🔧 لوحة الأدوات</button>
+        <button onclick="toggleMoreMenu(); switchMainTab('inv'); toggleTools()">⚙️ باقي الكبسات</button>
         <button onclick="toggleMoreMenu(); openColModal()">🧱 الأعمدة</button>
         <button onclick="toggleMoreMenu(); openUncountedModal()">📭 اللي لسا ما اتعد</button>
         <button onclick="toggleMoreMenu(); openOddModal()">🚩 أرقام غير منطقية</button>

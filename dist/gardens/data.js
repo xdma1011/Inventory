@@ -19,7 +19,7 @@ const inventoryData = [
             { name: "عدس حب", sku: "sk-0046", unit: "G", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
             { name: "شعرية مطبوخة", sku: "p-0105", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, filter: "شعرية شعيرية منتجة مطبوخة", pkgBarcode: "", unitBarcode: "" },
             { name: "ملح", sku: "sk-0038", unit: "G", packageSize: 13.5, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
-            { name: "علب رب بندورة 4400", sku: "sk-0036", unit: "G", packageSize: 4.4, secondOp: "*", secondVal: 1, isFixed: false, note: "علبة = 4.4 كيلو", filter: "علب علبة رب بندورة الدرة", pkgBarcode: "", unitBarcode: "" },
+            { name: "علب رب بندورة 4400", sku: "sk-0036", unit: "G", packageSize: 4.4, secondOp: "*", secondVal: 1, isFixed: false, pkgName: "علبة", pkgPlural: "علب", oldCartonSizes: [4.4], note: "كرتونة = 17.6 كيلو (4 علب × 4.4) — العلبة 4.4 كيلو", filter: "علب علبة رب بندورة الدرة", pkgBarcode: "", unitBarcode: "" },
             { name: "صلصة البندورة مطبوخة", sku: "p-0115", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, filter: "صلصة بندورة مطبوخة", pkgBarcode: "", unitBarcode: "" },
             { name: "كمون مطحون", sku: "sk-0050", unit: "G", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
             { name: "ثوم", sku: "sk-0048", unit: "G", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
@@ -135,6 +135,14 @@ const diffPairs = [
     { title: 'معكرونة كوع + قلم', skus: ['sk-0033', 'sk-0035'] },
     { title: 'شطة + دقة منتجة', skus: ['p-0124', 'p-0125'] }
 ];
+
+// المشتريات: صحون فاضية كميتها الكبيرة بالمستودع المركزي — بتطلع آخر الصفحة وبحدودها جاهزة،
+// وما بتدخل بقائمة «لازم تشتري» إلا لما تنكبس «شغّلهم» بصفحة المشتريات. min = الحد الأدنى بالحبة، pack = حبات الكرتونة
+const centralStockItems = [
+            { sku: 'sk-0042', min: 15 * 300, pack: 300 },
+            { sku: 'sk-0092', min: 1000, pack: 500 },
+            { sku: 'sk-0091', min: 500, pack: 1000 }
+        ];
 
 const countSheets = [
             { id: 'koshari', title: '🍛 الكشري', icon: '🍛', items: [
