@@ -3,6 +3,77 @@
 // لا تعدل هنا إلا إذا كان التغيير يخص المنطق أو واجهة المستخدم
 /* jshint esversion:6 */
 
+// ─── اسم الفرع الديناميكي بعنوان الصفحة والهيدر (يميّز كل فرع عن غيره) ───
+(function applyBranchBranding() {
+    const name = window.BRANCH_NAME || '';
+    if (!name) return;
+    document.title = 'نظام الجرد - ' + name;
+    const titleEl = document.getElementById('brandTitle');
+    if (titleEl) titleEl.textContent = '📦 نظام الجرد التفاعلي — ' + name;
+    const badgeEl = document.getElementById('brandBadge');
+    if (badgeEl) badgeEl.textContent = '🏪 ' + name;
+})();
+
+// ─── وضع "عرض فقط" — الصفحة مقفولة افتراضياً (بلا تعديل ولا مزامنة)، وتنفتح بكلمة السر وتنحفظ
+// الحالة محلياً بهالجهاز (localStorage) — فما تحتاج تدخل الباسوورد كل مرة على نفس الجهاز/المتصفح.
+// رابط ?view=1 بيفرض القفل حتى لو الجهاز مفتوح أصلاً (مفيد لمشاركة لينك مضمون إنه عرض بس).
+const EDIT_UNLOCK_KEY = 'editUnlocked_' + (window.BRANCH_ID || 'gardens') + '_v1';
+const EDIT_UNLOCK_ALL_KEY = 'editUnlocked_all_v1'; // فتح التعديل بفرع بيفتحه لكل الفروع على نفس الجهاز
+function isEditUnlocked() {
+    try { return localStorage.getItem(EDIT_UNLOCK_KEY) === '1' || localStorage.getItem(EDIT_UNLOCK_ALL_KEY) === '1'; } catch (e) { return false; }
+}
+const FORCE_VIEW_PARAM = (function () {
+    try { return new URLSearchParams(window.location.search).get('view') === '1'; }
+    catch (e) { return false; }
+})();
+const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
+(function applyViewOnlyMode() {
+    if (!VIEW_ONLY) return;
+    // أزرار/عناصر البحث والفلترة مسموحة — هي عرض بس ما بتعدّل ولا بترفع أي بيانات
+    const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
+    function lockNode(node) {
+        if (!(node instanceof Element)) return;
+        if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id)) {
+            node.disabled = true;
+            if ('readOnly' in node) node.readOnly = true;
+        }
+        if (node.querySelectorAll) {
+            node.querySelectorAll('input, select, textarea').forEach(function (el) {
+                if (allowIds.has(el.id)) return;
+                el.disabled = true;
+                if ('readOnly' in el) el.readOnly = true;
+            });
+        }
+    }
+    function start() {
+        document.body.classList.add('view-only');
+        lockNode(document.body);
+        // أي عنصر إدخال ينضاف لاحقاً (بطاقات، شبكة، تبويب المشتريات...) ينقفل تلقائياً بلحظتها
+        new MutationObserver(function (mutations) {
+            mutations.forEach(function (m) { m.addedNodes.forEach(lockNode); });
+        }).observe(document.body, { childList: true, subtree: true });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+// فتح/قفل التعديل بكلمة السر — يستخدم نفس نافذة كلمة السر المشتركة (verifyPassword)
+function confirmUnlockEdit() {
+    pendingPasswordAction = 'unlockEdit';
+    document.getElementById('passwordModal').classList.add('show');
+    document.getElementById('passwordInput').value = '';
+    document.getElementById('passwordInput').focus();
+}
+function unlockEditAndReload() {
+    try { localStorage.setItem(EDIT_UNLOCK_KEY, '1'); localStorage.setItem(EDIT_UNLOCK_ALL_KEY, '1'); } catch (e) {}
+    window.location.reload();
+}
+function lockEditAgain() {
+    if (FORCE_VIEW_PARAM) { showToast('الصفحة مقفولة أصلاً عبر رابط ?view=1', 'warning'); return; }
+    try { ['gardens', 'marj', 'central'].forEach(b => localStorage.removeItem('editUnlocked_' + b + '_v1')); localStorage.removeItem(EDIT_UNLOCK_KEY); localStorage.removeItem(EDIT_UNLOCK_ALL_KEY); } catch (e) {}
+    window.location.reload();
+}
+
 /* DEFINED IN data.js */
 
         // ─── أقسام شيتات الجرد (عناوين فواصل داخل الجدول) ───
@@ -18,6 +89,11 @@
                 const raw = localStorage.getItem(BATCH_LS_KEY);
                 if (raw) Object.assign(f, JSON.parse(raw));
             } catch (e) { console.error(e); }
+            if (typeof batchFactorFixes !== 'undefined') {
+                Object.entries(batchFactorFixes).forEach(([k, bad]) => {
+                    if (f[k] !== undefined && bad.includes(parseFloat(f[k]))) f[k] = batchDefaults[k];
+                });
+            }
             return f;
         }
         let batchFactors = loadBatchFactorsFromLS();
@@ -28,13 +104,39 @@
 
         const packageSizeOptions = [0.3, 0.4, 1.0, 1.7, 4.0, 4.4, 5.0, 6.0, 9.0, 9.6, 10.0, 12.0, 13.5, 15.0, 18.0, 24.0, 25.0, 50.0, 100.0];
         const secondMultiplierOptions = [0.815, 1.0, 1.1, 25.0];
-        const CLEAR_PASSWORD = "12345";
+        const CLEAR_PASSWORD = "123";
         let systemData = {};
+        // اسم ووحدة كل صنف من ملف المستويات (للعرض بس — ما بيدخل بأي حساب)، محفوظ لحاله لكل فرع
+        const SYS_META_LS_KEY = 'sysMeta_' + (window.BRANCH_ID || 'gardens') + '_v1';
+        let sysMeta = (() => { try { return JSON.parse(localStorage.getItem(SYS_META_LS_KEY)) || {}; } catch (e) { return {}; } })();
         let autoSaveTimer = null;
         let isSorted = false;
         let originalRows = [];
         // minimum values per index
         const minValues = new Array(inventoryData.length).fill(0);
+
+        // ─── مفاتيح الخانات ───
+        // الطرود: 1-4 + 9 (الخامسة) | الحبات: 5-7 + 10 (الخامسة) + 8 (السالب، تبقى آخر خانة) | الكرتونة: 11 (مربع لحاله)
+        // المفاتيح القديمة ما تغيّرت عشان الجرد المحفوظ والسحابة والأرشيف يضلوا شغّالين
+        const PKG_KS = [1, 2, 3, 4, 9];
+        const UNIT_KS = [5, 6, 7, 10, 8];
+        const ADD_UNIT_KS = [5, 6, 7, 10];
+        const CARTON_K = 11;
+        const ROW_KS = [...PKG_KS, ...UNIT_KS];
+        const NAV_KS = [...ROW_KS, CARTON_K];
+        const ALL_KS = NAV_KS;
+        const INPUT_NAMES = ALL_KS.map(k => 'input' + k);
+        // حجم الكرتونة: من ملاحظة الصنف (كرتون = N) وإلا نفس حجم الطرد — بنفس وحدة الطرد، وقابل للتعديل بالجدول/البطاقة
+        function cartonDefaultSize(item) {
+            const m = String((item && item.note) || '').match(/كرتون\S*\s*=\s*([\d.]+)/);
+            return m ? parseFloat(m[1]) : (parseFloat(item && item.packageSize) || 1);
+        }
+        function cartonSizeOf(idx) {
+            const el = document.getElementById(`cartonsize-${idx}`);
+            const v = el ? parseFloat(el.value) : NaN;
+            return (isFinite(v) && v > 0) ? v : cartonDefaultSize(inventoryData[idx]);
+        }
+        function sumKs(idx, ks) { return ks.reduce((t, k) => t + evaluateExpression((document.getElementById(`input${k}-${idx}`) || {}).value), 0); }
 
         // ─── HELPERS ───
         function evaluateExpression(expr) {
@@ -49,6 +151,7 @@
 
         // ─── CREATE TABLE ───
         function createTable() {
+            loadPreviousSnapshot();
             const tbody = document.getElementById('tableBody');
             tbody.innerHTML = '';
             const sectionKeys = Object.keys(sectionStarts).map(Number).sort((a, b) => a - b);
@@ -68,7 +171,7 @@
                         const rid = 'sec' + index;
                         secBtns = `<span class="sec-actions"><button class="sec-btn sec-btn-xlsx" onclick="exportRangeXLSX('${rid}', '${secLabel.replace(/'/g, "\\'")}', ${index}, ${secEnd})">📊 Excel</button><button class="sec-btn sec-btn-csv" onclick="exportRangeCSV('${rid}', '${secLabel.replace(/'/g, "\\'")}', ${index}, ${secEnd})">📥 CSV</button></span>`;
                     }
-                    sr.innerHTML = `<td colspan="18"><span class="sec-label">${secLabel}</span>${secBtns}</td>`;
+                    sr.innerHTML = `<td colspan="20"><span class="sec-label">${secLabel}</span>${secBtns}</td>`;
                     tbody.appendChild(sr);
                 }
                 const row = document.createElement('tr');
@@ -90,20 +193,22 @@
                     ? `<button class="note-btn" onclick="showNote(${index})" title="ملاحظة">📌</button>`
                     : '';
                 row.innerHTML = `
-<td data-col="result"><div class="result-cell" data-index="${index}" tabindex="0" title="انقر للنسخ — ↑↓ للتنقل"><span id="result-${index}">0</span><span class="batch-tag" id="btag-${index}" style="display:none">باتش</span></div></td>
-<td class="batch-cell" data-col="batch"><input type="text" inputmode="decimal" autocomplete="off" readonly id="batchf-${index}" value="${batchFactors[item.sku + '||' + item.name] !== undefined ? batchFactors[item.sku + '||' + item.name] : ''}" oninput="onFactorInput(this, ${index})" ondblclick="unlockFactor(this)" onblur="lockFactor(this)" onkeydown="if(event.key==='Enter') this.blur()" placeholder="—" title="كم باتش يساوي 1000 ${item.unit} — دبل كليك للتعديل"><div class="batch-result" id="batchres-${index}">—</div></td>
+<td data-col="result"><div class="result-cell" data-index="${index}" tabindex="0" title="انقر للنسخ — ↑↓ للتنقل"><span id="result-${index}">0</span><span class="batch-tag" id="btag-${index}" style="display:none">باتش</span><span class="prev-diff" id="prevDiff-${index}"></span></div></td>
+<td class="batch-cell" data-col="batch"><input type="text" inputmode="decimal" autocomplete="off" readonly id="batchf-${index}" value="${lookupByItem(batchFactors, item) !== undefined ? lookupByItem(batchFactors, item) : ''}" oninput="onFactorInput(this, ${index})" ondblclick="unlockFactor(this)" onblur="lockFactor(this)" onkeydown="if(event.key==='Enter') this.blur()" placeholder="—" title="كم باتش يساوي 1000 ${item.unit} — دبل كليك للتعديل"><div class="batch-result" id="batchres-${index}">—</div></td>
 <td data-col="diff"><div class="diff-cell diff-zero" id="diff-${index}"><span id="diffValue-${index}">-</span></div></td>
 <td class="min-cell" data-col="min"><input type="number" inputmode="decimal" id="min-${index}" value="0" min="0" oninput="onMinChange(${index})" placeholder="0" title="الحد الأدنى"></td>
-<td data-col="name"><div class="item-name">${item.name}${noteBtn}</div></td>
+<td data-col="name"><div class="item-name">${item.name}${noteBtn}<button type="button" class="row-merge-btn" onclick="event.stopPropagation(); confirmMerge(${index})" title="تجميع: الطرود بأول خانة طرد والحبات بأول خانة حبة">🧮</button></div></td>
 <td data-col="pkg"><select id="package-${index}" onchange="calculateRow(${index})" ${disabled}>${pkgOpts}</select></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input1-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input2-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input3-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input4-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
+<td><input type="text" inputmode="decimal" autocomplete="off" id="input9-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider gap-col"><select hidden id="multiplier-${index}" onchange="calculateRow(${index})" ${disabled}>${pkgOpts}</select></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input5-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input6-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input7-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
+<td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input10-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td class="section-divider"><input type="text" inputmode="decimal" autocomplete="off" id="input8-${index}" class="negative-allowed" oninput="onExprInput(this, ${index})" placeholder="-0"></td>
 <td class="section-divider">
   <div class="multiplier-box">
@@ -112,7 +217,8 @@
   </div>
 </td>
 <td class="section-divider"><span class="sku-display">${item.sku}</span>${badge}</td>
-<td class="section-divider"><span style="font-weight:700;color:#90a4ae">${item.unit}</span></td>`;
+<td class="section-divider"><span style="font-weight:700;color:#90a4ae">${item.unit}</span></td>
+<td class="carton-td"><div class="carton-cell"><input type="text" inputmode="decimal" autocomplete="off" id="input11-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0" title="عدد الكراتين"><span class="carton-x">×</span><input type="number" inputmode="decimal" class="carton-size" id="cartonsize-${index}" value="${cartonDefaultSize(item)}" min="0" step="any" oninput="calculateRow(${index})" title="حجم الكرتونة (بنفس وحدة الطرد)"></div></td>`;
                 tbody.appendChild(row);
             });
             originalRows = Array.from(tbody.children);
@@ -121,7 +227,7 @@
             loadSavedData();
             inventoryData.forEach((_, i) => {
                 updateBatchDisplay(i);
-                ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                INPUT_NAMES.forEach(n => {
                     const el = document.getElementById(`${n}-${i}`);
                     if (el && el.value) el.title = el.value;
                     if (el && cellHasValue(el)) lockExprCell(el);
@@ -142,11 +248,14 @@
             const input6 = evaluateExpression(document.getElementById(`input6-${index}`).value);
             const input7 = evaluateExpression(document.getElementById(`input7-${index}`).value);
             const input8 = evaluateExpression(document.getElementById(`input8-${index}`).value);
+            const input9 = evaluateExpression(document.getElementById(`input9-${index}`).value);
+            const input10 = evaluateExpression(document.getElementById(`input10-${index}`).value);
+            const cartonCnt = evaluateExpression(document.getElementById(`input11-${index}`).value);
             const secondOp = document.getElementById(`secondOp-${index}`).value;
             const secondVal = parseFloat(document.getElementById(`secondVal-${index}`).value) || 1;
             const bf = getBatchFactor(index);
-            const firstSection = (input1 + input2 + input3 + input4) * packageSize;
-            let secondSection = input5 + input6 + input7 + input8;
+            const firstSection = (input1 + input2 + input3 + input4 + input9) * packageSize + cartonCnt * cartonSizeOf(index);
+            let secondSection = input5 + input6 + input7 + input8 + input10;
             // إذا كان للصنف معامل باتش: نتجاهل ÷/× المعامل القديم لتفادي التحويل المزدوج
             if (!bf) secondSection = secondOp === '*' ? secondSection * secondVal : (secondVal !== 0 ? secondSection / secondVal : 0);
             let total = firstSection + secondSection;
@@ -158,6 +267,7 @@
             syncCoeffState(index);
             checkMinimum(index);
             updateDiff(index);
+            updatePrevDiffDisplay(index, total);
             updateGrandTotal();
             updateSummaryTotals();
             triggerAutoSave();
@@ -245,18 +355,11 @@
                     matrixTotal += qty;
                     if (systemData[item.sku.toLowerCase()] !== undefined) matrixDiff += qty - systemData[item.sku.toLowerCase()];
                     // Boxes: first 3 inputs only (input1+input2+input3) / 24 boxes
-                    const in1 = evaluateExpression(document.getElementById(`input1-${i}`).value);
-                    const in2 = evaluateExpression(document.getElementById(`input2-${i}`).value);
-                    const in3 = evaluateExpression(document.getElementById(`input3-${i}`).value);
-                    const in4 = evaluateExpression(document.getElementById(`input4-${i}`).value);
-                    matrixBoxes += (in1 + in2 + in3 + in4);
+                    matrixBoxes += sumKs(i, PKG_KS);
                 } else if (item.category === 'water') {
                     waterTotal += qty;
                     if (systemData[item.sku.toLowerCase()] !== undefined) waterDiff += qty - systemData[item.sku.toLowerCase()];
-                    waterBoxes += evaluateExpression(document.getElementById(`input1-${i}`).value)
-                        + evaluateExpression(document.getElementById(`input2-${i}`).value)
-                        + evaluateExpression(document.getElementById(`input3-${i}`).value)
-                        + evaluateExpression(document.getElementById(`input4-${i}`).value);
+                    waterBoxes += sumKs(i, PKG_KS);
                 }
             });
             const mDE = document.getElementById('matrixDiff');
@@ -338,9 +441,7 @@
                 document.querySelectorAll('#tableBody tr').forEach((row) => {
                     if (row.classList.contains('section-row')) { row.classList.toggle('hidden', !!term || isSorted); return; }
                     const i = parseInt(row.dataset.index);
-                    const nm = normalizeSearch(inventoryData[i].name);
-                    const sk = inventoryData[i].sku.toLowerCase();
-                    if (nm.includes(term) || sk.includes(term)) { row.classList.remove('hidden'); if (term) row.classList.add('highlighted'); else row.classList.remove('highlighted'); }
+                    if (itemMatchesSearch(inventoryData[i], term)) { row.classList.remove('hidden'); if (term) row.classList.add('highlighted'); else row.classList.remove('highlighted'); }
                     else { row.classList.add('hidden'); row.classList.remove('highlighted'); }
                 });
             });
@@ -352,16 +453,14 @@
                 document.querySelectorAll('#tableBody tr').forEach((row) => {
                     if (row.classList.contains('section-row')) { row.classList.toggle('hidden', !!term || isSorted); return; }
                     const i = parseInt(row.dataset.index);
-                    const nm = normalizeSearch(inventoryData[i].name);
-                    const sk = inventoryData[i].sku.toLowerCase();
-                    if (nm.includes(term) || sk.includes(term)) { row.classList.remove('hidden'); if (term && !firstVisible) firstVisible = row; }
+                    if (itemMatchesSearch(inventoryData[i], term)) { row.classList.remove('hidden'); if (term && !firstVisible) firstVisible = row; }
                     else row.classList.add('hidden');
                 });
                 if (term) {
                     this.select(); if (firstVisible) {
                         setTimeout(() => {
                             const idx = parseInt(firstVisible.dataset.index);
-                            const cols = ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'];
+                            const cols = INPUT_NAMES;
                             let target = null;
                             for (const col of cols) {
                                 const el = document.getElementById(`${col}-${idx}`);
@@ -390,8 +489,8 @@
                     let targetId = null;
                     if (e.key === 'ArrowDown') { targetId = `${colName}-${row + 1}`; e.preventDefault(); }
                     else if (e.key === 'ArrowUp') { targetId = `${colName}-${row - 1}`; e.preventDefault(); }
-                    else if (e.key === 'ArrowLeft') { const cn = parseInt(colName.replace('input', '')); if (cn < 6) targetId = `input${cn + 1}-${row}`; e.preventDefault(); }
-                    else if (e.key === 'ArrowRight') { const cn = parseInt(colName.replace('input', '')); if (cn > 1) targetId = `input${cn - 1}-${row}`; e.preventDefault(); }
+                    else if (e.key === 'ArrowLeft') { const p = NAV_KS.indexOf(parseInt(colName.replace('input', ''))); if (p >= 0 && p < NAV_KS.length - 1) targetId = `input${NAV_KS[p + 1]}-${row}`; e.preventDefault(); }
+                    else if (e.key === 'ArrowRight') { const p = NAV_KS.indexOf(parseInt(colName.replace('input', ''))); if (p > 0) targetId = `input${NAV_KS[p - 1]}-${row}`; e.preventDefault(); }
                     if (targetId) { const next = document.getElementById(targetId); if (next) { next.focus(); next.select(); } }
                 });
             });
@@ -417,6 +516,39 @@
                 .replace(/[أإآا]/g, 'ا')
                 .replace(/[يى]/g, 'ي');
         }
+        // ─── مفتاح التخزين لكل صنف (SKU + الاسم) + خطة بديلة بالاسم القديم ───
+        // لو صنف تغيّر اسمه بـ data.js (تقصير الاسم مثلاً)، أي بيانات محفوظة قبل التغيير
+        // (محلياً أو بالسحابة) بتضل تنقرأ صح عن طريق legacyNames (خريطة SKU → الاسم القديم)
+        function keyForItem(item) { return item.sku + '||' + item.name; }
+        // بيرجع كل مفاتيح الأسماء القديمة الممكنة لصنف — الاسم ممكن يتغيّر أكتر من مرة بمرور الوقت،
+        // فـ legacyNames[sku] ممكن يكون نص واحد (اسم قديم واحد) أو مصفوفة (أكتر من اسم قديم)
+        function legacyKeysForItem(item) {
+            const ln = (typeof legacyNames !== 'undefined' && legacyNames) ? legacyNames[item.sku] : null;
+            if (!ln) return [];
+            const names = Array.isArray(ln) ? ln : [ln];
+            return names.map(n => item.sku + '||' + n);
+        }
+        function lookupByItem(dataObj, item) {
+            if (!dataObj) return undefined;
+            const v = dataObj[keyForItem(item)];
+            if (v !== undefined) return v;
+            for (const lk of legacyKeysForItem(item)) {
+                if (dataObj[lk] !== undefined) return dataObj[lk];
+            }
+            return undefined;
+        }
+        // مطابقة البحث لصنف: بالاسم، أو الـ SKU، أو حقل "filter" الاختياري بـ data.js
+        // (كلمات بحث إضافية بدون ما تغيّر الاسم المعروض — مثلاً "بشاميل" لصنف اسمه "باشميل")
+        // البحث بتسلسل كلمات حر: كل كلمة تكتبها لازم تكون موجودة بمكان ما (الاسم أو الفلتر)،
+        // بغض النظر عن ترتيبها — "طب صح" أو "صح طب" الاثنين بيطلعوا "صحن كشري - طبق"
+        function itemMatchesSearch(item, normalizedTerm) {
+            if (!normalizedTerm) return true;
+            const sku = (item.sku || '').toLowerCase();
+            if (sku.includes(normalizedTerm)) return true;
+            const haystack = normalizeSearch(item.name) + ' ' + normalizeSearch(item.filter || '');
+            const words = normalizedTerm.split(/\s+/).filter(Boolean);
+            return words.length > 0 && words.every(w => haystack.includes(w));
+        }
         function showToast(msg, type = 'success') {
             const t = document.getElementById('toast');
             t.textContent = msg; t.className = `toast ${type} show`;
@@ -441,10 +573,59 @@
             try { document.execCommand('copy'); showToast('تم النسخ', 'success'); } catch (e) { }
             document.body.removeChild(ta);
         }
-        function confirmClearAll() { document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
-        function closePasswordModal() { document.getElementById('passwordModal').classList.remove('show'); }
+        let pendingPasswordAction = 'clear';
+        let pendingDeleteHistoryAt = null;
+        function confirmClearAll() { pendingPasswordAction = 'clear'; document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
+        function confirmNewInventory() { pendingPasswordAction = 'newInventory'; document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
+        function confirmDeleteHistoryEntry(archivedAt) {
+            pendingPasswordAction = 'deleteHistory';
+            pendingDeleteHistoryAt = archivedAt;
+            document.getElementById('passwordModal').classList.add('show');
+            document.getElementById('passwordInput').value = '';
+            document.getElementById('passwordInput').focus();
+        }
+        function confirmForcePull() {
+            pendingPasswordAction = 'forcePull';
+            document.getElementById('passwordModal').classList.add('show');
+            document.getElementById('passwordInput').value = '';
+            document.getElementById('passwordInput').focus();
+        }
+        // الزر اليدوي بس محمي بكلمة سر (مشان ما تنكبس بالغلط) — المزامنة التلقائية بالخلفية
+        // (عند فتح الصفحة، وكل 20 حفظة) تضل صامتة وما بتطلب كلمة سر إطلاقاً
+        function confirmSync() {
+            pendingPasswordAction = 'sync';
+            document.getElementById('passwordModal').classList.add('show');
+            document.getElementById('passwordInput').value = '';
+            document.getElementById('passwordInput').focus();
+        }
+        function closePasswordModal() {
+            document.getElementById('passwordModal').classList.remove('show');
+            document.getElementById('pwTitle').textContent = '🔐 تأكيد مسح البيانات';
+            document.getElementById('pwMsg').textContent = 'هذا الإجراء لا يمكن التراجع عنه!';
+        }
+        // الانتقال لفرع تاني بكلمة السر — مشان ما ينكبس بالغلط ويكمّل الجرد على الفرع الغلط
+        let pendingNavHref = '';
+        function confirmBranchNav(a) {
+            pendingPasswordAction = 'nav';
+            pendingNavHref = a.href;
+            document.getElementById('pwTitle').textContent = '🔐 الانتقال إلى ' + a.textContent.trim();
+            document.getElementById('pwMsg').textContent = 'متأكد إنك بدك تطلع من ' + (window.BRANCH_NAME || 'هالفرع') + '؟ اكتب كلمة السر';
+            document.getElementById('passwordModal').classList.add('show');
+            document.getElementById('passwordInput').value = '';
+            document.getElementById('passwordInput').focus();
+            return false;
+        }
         function verifyPassword() {
-            if (document.getElementById('passwordInput').value === CLEAR_PASSWORD) { closePasswordModal(); clearAllData(); }
+            if (document.getElementById('passwordInput').value === CLEAR_PASSWORD) {
+                closePasswordModal();
+                if (pendingPasswordAction === 'newInventory') startNewInventory();
+                else if (pendingPasswordAction === 'deleteHistory') deleteHistoryEntry(pendingDeleteHistoryAt);
+                else if (pendingPasswordAction === 'forcePull') forcePullFromCloud();
+                else if (pendingPasswordAction === 'sync') syncWithCloud(false);
+                else if (pendingPasswordAction === 'unlockEdit') unlockEditAndReload();
+                else if (pendingPasswordAction === 'nav') location.href = pendingNavHref;
+                else clearAllData();
+            }
             else { showToast('كلمة المرور غير صحيحة!', 'error'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
         }
 
@@ -485,7 +666,7 @@
         function parseSystemText(content, mergeMode) {
             content = String(content || '').replace(/^\uFEFF/, '').trim();
             if (!content) throw new Error('المحتوى فارغ');
-            if (!mergeMode) systemData = {};
+            if (!mergeMode) systemData = {}; // sysMeta بيضل: الأسماء اللي انعرفت من ملفات سابقة بتنفع لو الملف الجديد بلا أسماء
             if (content[0] === '[' || content[0] === '{') {
                 const arr = JSON.parse(content);
                 (Array.isArray(arr) ? arr : [arr]).forEach(item => {
@@ -499,6 +680,8 @@
                 const headers = splitSysLine(lines[0], sep).map(h => h.toLowerCase());
                 let si = headers.findIndex(h => h.includes('sku') || h.includes('كود') || h.includes('رمز'));
                 let qi = headers.findIndex(h => h.includes('quantity') || h.includes('qty') || h.includes('كمية') || h.includes('الكمية') || h.includes('رصيد'));
+                const ni = headers.findIndex(h => h === 'name' || h.includes('الاسم') || h.includes('اسم'));
+                const ui = headers.findIndex(h => h.includes('unit') || h.includes('وحدة'));
                 let start = 1;
                 if (si < 0 || qi < 0) {
                     // لا عناوين معروفة؟ خمّن: عمود يشبه sk-0000 هو الكود، وآخر عمود رقمي هو الكمية
@@ -514,9 +697,11 @@
                     if (!sku) continue;
                     const q = parseFloat(String(cols[qi] || '0').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g, ''));
                     systemData[sku] = isNaN(q) ? 0 : q;
+                    if (ni >= 0 || ui >= 0) sysMeta[sku] = { name: ni >= 0 ? (cols[ni] || '') : '', unit: ui >= 0 ? (cols[ui] || '') : '' };
                 }
                 if (!Object.keys(systemData).length) throw new Error('ما قدرت أقرأ أي صنف من الملف');
             }
+            try { localStorage.setItem(SYS_META_LS_KEY, JSON.stringify(sysMeta)); } catch (e) {}
             return Object.keys(systemData).length;
         }
         function refreshLiveAfterSystemUpdate() {
@@ -624,12 +809,16 @@
                     input6: document.getElementById(`input6-${i}`).value,
                     input7: document.getElementById(`input7-${i}`).value,
                     input8: document.getElementById(`input8-${i}`).value,
+                    input9: document.getElementById(`input9-${i}`).value,
+                    input10: document.getElementById(`input10-${i}`).value,
+                    input11: document.getElementById(`input11-${i}`).value,
+                    cartonSize: document.getElementById(`cartonsize-${i}`).value,
                     minVal: minValues[i]
                 };
             });
             const payload = JSON.stringify({ data, systemData, timestamp: new Date().toISOString() });
             localStorage.setItem(window.LS_KEY, payload);
-            document.getElementById('lastSave').textContent = new Date().toLocaleString('ar-EG');
+            document.getElementById('lastSave').textContent = new Date().toLocaleString('ar-EG-u-nu-latn');
             if (!isAuto) showToast('تم حفظ البيانات بنجاح!', 'success');
         }
         function loadSavedData() {
@@ -644,8 +833,7 @@
                 inventoryData.forEach((item, i) => {
                     let entry;
                     if (isV8) {
-                        const key = item.sku + '||' + item.name;
-                        entry = parsed.data[key];
+                        entry = lookupByItem(parsed.data, item);
                     } else {
                         // legacy: map by position
                         entry = Array.isArray(parsed.data) ? parsed.data[i] : null;
@@ -656,10 +844,16 @@
                     const sop = document.getElementById(`secondOp-${i}`);
                     const sva = document.getElementById(`secondVal-${i}`);
                     if (!item.isFixed) {
-                        if (pkg) pkg.value = entry.packageSize || item.packageSize;
-                        if (mul) mul.value = entry.multiplier || item.packageSize;
-                        if (sop) sop.value = entry.secondOp || '*';
-                        if (sva) sva.value = entry.secondVal || 1;
+                        // حجم طرد قديم انشال من data.js (oldPackageSizes): بيتبدّل بالجديد بس لما خانات الطرود فاضية،
+                        // عشان ما يتغيّر معنى أي رقم مدخل على أساس الحجم القديم
+                        const pkgEmpty = !PKG_KS.map(k => 'input' + k).some(n => String(entry[n] || '').trim());
+                        const oldPkg = item.oldPackageSizes && item.oldPackageSizes.includes(parseFloat(entry.packageSize)) && pkgEmpty;
+                        if (pkg) pkg.value = oldPkg ? item.packageSize : (entry.packageSize || item.packageSize);
+                        if (mul) mul.value = oldPkg ? item.packageSize : (entry.multiplier || item.packageSize);
+                        const unitEmpty = !UNIT_KS.map(k => 'input' + k).some(n => String(entry[n] || '').trim());
+                        const oldSec = item.oldSecondVals && item.oldSecondVals.includes(parseFloat(entry.secondVal)) && unitEmpty;
+                        if (sop) sop.value = oldSec ? item.secondOp : (entry.secondOp || '*');
+                        if (sva) sva.value = oldSec ? item.secondVal : (entry.secondVal || 1);
                     }
                     if (entry.input7 === undefined && entry.input8 === undefined) {
                         // حفظ من النسخة القديمة (3+3): نرحّل المجموعة الثانية لمواقعها الجديدة
@@ -669,10 +863,12 @@
                         entry.input4 = '';
                         entry.input7 = '';
                     }
-                    ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => {
+                    INPUT_NAMES.forEach(n => {
                         const el = document.getElementById(`${n}-${i}`);
                         if (el) el.value = entry[n] || '';
                     });
+                    const csEl = document.getElementById(`cartonsize-${i}`);
+                    if (csEl) csEl.value = (entry.cartonSize !== undefined && entry.cartonSize !== '') ? entry.cartonSize : cartonDefaultSize(item);
                     if (entry.minVal !== undefined) {
                         minValues[i] = parseFloat(entry.minVal) || 0;
                         const mel = document.getElementById(`min-${i}`);
@@ -689,6 +885,155 @@
                 }
                 showToast('تم تحميل البيانات المحفوظة', 'success');
             } catch (e) { console.error(e); }
+        }
+
+        // ═══════════ مزامنة تجريبية مع Supabase (بكبسة زر — العمل offline يبقى كما هو) ═══════════
+        // عميل Supabase (supabaseClient) وثابت SUPABASE_TABLE معرّفين بملف shared/supabase-client.js المشترك بين كل الصفحات
+
+        // يدمج أرشيف الجرودات المحلي مع أرشيف السحابة — بدون كتابة فوق أي طرف، فقط اتحاد الاثنين
+        // ويحتفظ بكل الجرودات ضمن مدة الاحتفاظ (90 يوم) فقط
+        function mergeHistories(localHist, cloudHist) {
+            const seen = new Set();
+            const merged = [...(localHist || []), ...(cloudHist || [])].filter(h => {
+                if (!h || !h.archivedAt || seen.has(h.archivedAt)) return false;
+                seen.add(h.archivedAt);
+                return true;
+            });
+            return pruneHistory(merged);
+        }
+
+        // auto=true: يشتغل لحاله عند فتح/تحديث الصفحة — بدون أي نافذة تأكيد تقاطع المستخدم.
+        // قاعدة أمان صارمة: الوضع التلقائي ممنوع يمسح/يستبدل أي بيانات محلية إطلاقاً — بس يرفع (Push) أو
+        // ينبّه بصمت. الاستبدال الفعلي لبيانات الجهاز بنسخة السحابة ما بيصير إلا لما المستخدم بنفسه يضغط
+        // زر Sync يدوياً، وبعد ما يوافق صراحة على نافذة التأكيد.
+        async function syncWithCloud(auto) {
+            if (VIEW_ONLY) { if (!auto) showToast('الصفحة بوضع عرض فقط — المزامنة مقفولة', 'warning'); return; } // وضع عرض فقط — ممنوع أي رفع أو سحب مزامنة إطلاقاً
+            const btn = document.getElementById('syncBtn');
+            if (!supabaseClient) { if (!auto) showToast('تعذر تحميل مكتبة المزامنة', 'error'); return; }
+            if (btn && !auto) { btn.disabled = true; btn.textContent = '🔄 جاري...'; }
+            try {
+                // نحدّث آخر حفظ بس لو أصلاً في بيانات محفوظة على هالجهاز من قبل — جهاز جديد بدون أي حفظ سابق
+                // ما لازم يتختم بوقت "الآن"، وإلا رح يبين وكأنه أحدث من السحابة ويمسح البيانات الحقيقية فوقها!
+                const hadLocalSave = !!localStorage.getItem(window.LS_KEY);
+                if (hadLocalSave) saveData(true);
+
+                const localRaw = localStorage.getItem(window.LS_KEY);
+                const localPayload = localRaw ? JSON.parse(localRaw) : { data: {}, systemData: {}, timestamp: null };
+                const localTime = localPayload.timestamp ? new Date(localPayload.timestamp).getTime() : 0;
+
+                const { data: cloudRow, error: selErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('payload, history, updated_at')
+                    .eq('branch_id', window.BRANCH_ID || 'gardens')
+                    .maybeSingle();
+                if (selErr) throw selErr;
+
+                // 1) الجرودات السابقة (الأرشيف) — دايماً دمج بالاتجاهين، ما في كتابة فوق
+                const mergedHistory = mergeHistories(loadInventoryHistory(), cloudRow ? cloudRow.history : []);
+                saveInventoryHistory(mergedHistory);
+
+                // 2) الجرد الحالي المفتوح — الأحدث بالتاريخ يفوز، بس الاستبدال الفعلي محلياً
+                //    ما بيصير أبداً إلا بموافقة صريحة من المستخدم (نافذة تأكيد بالوضع اليدوي فقط)
+                const cloudTime = cloudRow && cloudRow.updated_at ? new Date(cloudRow.updated_at).getTime() : 0;
+                const cloudIsNewer = !!(cloudRow && cloudTime > localTime);
+                let finalPayload = localPayload;
+                let pulled = false;
+                let skipPush = false; // true = ما منلمس بيانات الجرد الحالي عالسحابة إطلاقاً (بس الأرشيف بينضم)
+
+                if (cloudIsNewer) {
+                    if (auto && !hadLocalSave) {
+                        // جهاز/متصفح جديد بدون أي بيانات محلية إطلاقاً (مثلاً incognito) — ما في شي
+                        // نخسره، فآمن نسحب نسخة السحابة تلقائياً وبصمت
+                        localStorage.setItem(window.LS_KEY, JSON.stringify(cloudRow.payload));
+                        loadSavedData();
+                        finalPayload = cloudRow.payload;
+                        pulled = true;
+                    } else if (auto) {
+                        // وضع تلقائي وفي بيانات محلية حقيقية أصلاً على هالجهاز: ممنوع نلمسها — بس ننبّه بهدوء
+                        skipPush = true;
+                        showToast('⚠️ في نسخة أحدث بالسحابة لهالفرع — اضغط Sync يدوياً من الأدوات لو بدك تحمّلها', 'warning');
+                    } else {
+                        const cloudWhen = new Date(cloudRow.updated_at).toLocaleString('ar-EG-u-nu-latn');
+                        const pullDown = confirm(`في نسخة أحدث محفوظة بالسحابة (${cloudWhen}).\nموافق = نحمّلها بدل الجرد الحالي على هالجهاز.\nإلغاء = نرفع نسخة هالجهاز فوقها بالسحابة.`);
+                        if (pullDown) {
+                            localStorage.setItem(window.LS_KEY, JSON.stringify(cloudRow.payload));
+                            loadSavedData();
+                            finalPayload = cloudRow.payload;
+                            pulled = true;
+                        }
+                    }
+                }
+
+                // الأرشيف (history) دايماً بينضم/بيترفع — هاد اتحاد آمن ما بيمسح شي من أي طرف.
+                // بيانات الجرد الحالي (payload) بس بتترفع لو ما كان في تجاوز اتسكيب (skipPush).
+                const { error: upErr } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .upsert({
+                        branch_id: window.BRANCH_ID || 'gardens',
+                        payload: skipPush ? (cloudRow ? cloudRow.payload : finalPayload) : finalPayload,
+                        history: mergedHistory,
+                        updated_at: skipPush ? (cloudRow ? cloudRow.updated_at : new Date().toISOString()) : (pulled ? cloudRow.updated_at : new Date().toISOString())
+                    });
+                if (upErr) throw upErr;
+
+                loadPreviousSnapshot();
+                inventoryData.forEach((_, i) => calculateRow(i));
+                renderHistoryTab();
+                if (!auto) showToast('تمت المزامنة (الجرد الحالي + الأرشيف) ✓', 'success');
+                else if (pulled) showToast('في تحديث أحدث — تم تحميله من السحابة ✓', 'success');
+            } catch (e) {
+                console.error('Sync failed', e);
+                if (!auto) showToast('تعذر الاتصال بالسحابة — البيانات محفوظة محلياً بس', 'warning');
+            } finally {
+                if (btn && !auto) { btn.disabled = false; btn.textContent = '🔄 Sync'; }
+            }
+        }
+
+        // يجيب آخر نسخة موجودة بالسحابة (آخر مزامنة) ويستبدل فيها الجرد الحالي على هالجهاز بالكامل —
+        // بغض النظر عن التاريخ (Override صريح)، بعد تأكيد المستخدم لأنه إجراء غير قابل للتراجع
+        async function forcePullFromCloud() {
+            if (VIEW_ONLY) { showToast('الصفحة بوضع عرض فقط — افتح التعديل أول عشان تسترجع من السحابة', 'warning'); return; }
+            if (!supabaseClient) { showToast('تعذر تحميل مكتبة المزامنة', 'error'); return; }
+            showToast('⏳ جاري جلب آخر نسخة من السحابة...', 'success');
+            // التأكيد صار عبر كلمة السر (confirmForcePull) بدل نافذة confirm عادية
+            try {
+                const { data: cloudRow, error } = await supabaseClient
+                    .from(SUPABASE_TABLE)
+                    .select('payload, history, updated_at')
+                    .eq('branch_id', window.BRANCH_ID || 'gardens')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!cloudRow) { showToast('ما في نسخة محفوظة بالسحابة لهالفرع', 'warning'); return; }
+                const cp = typeof cloudRow.payload === 'string' ? JSON.parse(cloudRow.payload) : cloudRow.payload;
+                if (!cp || !cp.data) { showToast('النسخة بالسحابة فاضية أو تالفة — ما تغيّر شي', 'error'); return; }
+
+                // نفضّي الجدول أول: الأصناف اللي مش موجودة بنسخة السحابة كانت تضل بقيمها القديمة، فيبين إنه الاسترجاع ما اشتغل
+                inventoryData.forEach((_, i) => {
+                    INPUT_NAMES.forEach(n => {
+                        const el = document.getElementById(`${n}-${i}`);
+                        if (el) { el.value = ''; el.title = ''; el.readOnly = false; el.classList.remove('cell-locked'); }
+                    });
+                });
+                systemData = cp.systemData || {};
+                localStorage.setItem(window.LS_KEY, JSON.stringify(cp));
+                loadSavedData();
+                inventoryData.forEach((_, i) => {
+                    INPUT_NAMES.forEach(n => {
+                        const el = document.getElementById(`${n}-${i}`);
+                        if (el && el.value) el.title = el.value;
+                        if (el && cellHasValue(el)) lockExprCell(el);
+                    });
+                });
+                if (cloudRow.history) saveInventoryHistory(cloudRow.history);
+                loadPreviousSnapshot();
+                inventoryData.forEach((_, i) => calculateRow(i));
+                renderHistoryTab();
+                const when = cloudRow.updated_at ? new Date(cloudRow.updated_at).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+                showToast('تم استرجاع آخر نسخة من السحابة ✓' + (when ? ' — محفوظة ' + when : ''), 'success');
+            } catch (e) {
+                console.error('Force pull failed', e);
+                showToast('تعذر جلب النسخة من السحابة: ' + ((e && e.message) || 'تحقق من الإنترنت'), 'error');
+            }
         }
 
         // ─── COPY / PASTE localStorage ───
@@ -761,15 +1106,16 @@
         }
         function openLsModal() { document.getElementById('lsModal').classList.add('show'); document.getElementById('lsPasteInput').value = ''; }
         function closeLsModal() { document.getElementById('lsModal').classList.remove('show'); }
-        function clearAllData() {
+        function resetInventoryState() {
             inventoryData.forEach((_, i) => {
                 document.getElementById(`package-${i}`).value = inventoryData[i].packageSize;
                 document.getElementById(`multiplier-${i}`).value = inventoryData[i].packageSize;
                 document.getElementById(`secondOp-${i}`).value = inventoryData[i].secondOp;
                 document.getElementById(`secondVal-${i}`).value = inventoryData[i].secondVal;
-                ['input1', 'input2', 'input3', 'input4', 'input5', 'input6', 'input7', 'input8'].forEach(n => { const el = document.getElementById(`${n}-${i}`); el.value = ''; el.readOnly = false; el.classList.remove('cell-locked'); });
+                INPUT_NAMES.forEach(n => { const el = document.getElementById(`${n}-${i}`); el.value = ''; el.readOnly = false; el.classList.remove('cell-locked'); });
                 minValues[i] = 0;
                 document.getElementById(`min-${i}`).value = '';
+                const csr = document.getElementById(`cartonsize-${i}`); if (csr) csr.value = cartonDefaultSize(inventoryData[i]);
                 calculateRow(i);
             });
             batchFactors = Object.assign({}, batchDefaults);
@@ -779,10 +1125,291 @@
                 if (bf) bf.value = batchFactors[factorKey(i)] !== undefined ? batchFactors[factorKey(i)] : '';
                 updateBatchDisplay(i);
             });
-            void 0;
             localStorage.removeItem(window.LS_KEY);
             document.getElementById('lastSave').textContent = 'لم يتم الحفظ';
+        }
+        function clearAllData() {
+            if (VIEW_ONLY) return;
+            resetInventoryState();
             showToast('تم مسح جميع البيانات', 'success');
+        }
+
+        // ═══════════ أرشيف الجرودات السابقة (الاحتفاظ بالوقت لا بالعدد — آخر 90 يوم ≈ 3 شهور، لكل فرع) ═══════════
+        const HISTORY_LS_KEY = 'invHistory_' + (window.BRANCH_ID || 'gardens') + '_v1';
+        const HISTORY_RETENTION_DAYS = 90;
+        // آخر جرد مؤرشف — يُستخدم فقط لعرض "الفرق عن الجرد السابق" كمعلومة، بدون أي تأثير على حساب الناتج الحالي
+        let previousSnapshot = null;
+        function loadPreviousSnapshot() {
+            const h = loadInventoryHistory();
+            previousSnapshot = h.length ? h[0] : null;
+        }
+
+        // يشيل أي جرد أقدم من مدة الاحتفاظ، ويرتب الباقي الأحدث أولاً
+        function pruneHistory(list) {
+            const cutoff = Date.now() - HISTORY_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+            return (list || [])
+                .filter(h => h && h.archivedAt && new Date(h.archivedAt).getTime() >= cutoff)
+                .sort((a, b) => new Date(b.archivedAt) - new Date(a.archivedAt));
+        }
+
+        function loadInventoryHistory() {
+            try { return pruneHistory(JSON.parse(localStorage.getItem(HISTORY_LS_KEY)) || []); }
+            catch (e) { return []; }
+        }
+        function saveInventoryHistory(list) {
+            try { localStorage.setItem(HISTORY_LS_KEY, JSON.stringify(pruneHistory(list))); } catch (e) { console.error(e); }
+        }
+
+        // يبني نفس شكل بيانات saveData() من الشاشة الحالية، بدون الكتابة على window.LS_KEY
+        function buildCurrentSnapshotData() {
+            const data = {};
+            let hasAnyValue = false;
+            inventoryData.forEach((item, i) => {
+                const key = item.sku + '||' + item.name;
+                const entry = {
+                    packageSize: document.getElementById(`package-${i}`).value,
+                    multiplier: document.getElementById(`multiplier-${i}`).value,
+                    secondOp: document.getElementById(`secondOp-${i}`).value,
+                    secondVal: document.getElementById(`secondVal-${i}`).value,
+                    input1: document.getElementById(`input1-${i}`).value,
+                    input2: document.getElementById(`input2-${i}`).value,
+                    input3: document.getElementById(`input3-${i}`).value,
+                    input4: document.getElementById(`input4-${i}`).value,
+                    input5: document.getElementById(`input5-${i}`).value,
+                    input6: document.getElementById(`input6-${i}`).value,
+                    input7: document.getElementById(`input7-${i}`).value,
+                    input8: document.getElementById(`input8-${i}`).value,
+                    input9: document.getElementById(`input9-${i}`).value,
+                    input10: document.getElementById(`input10-${i}`).value,
+                    input11: document.getElementById(`input11-${i}`).value,
+                    cartonSize: document.getElementById(`cartonsize-${i}`).value,
+                    minVal: minValues[i]
+                };
+                if (INPUT_NAMES.some(n => entry[n] !== '')) hasAnyValue = true;
+                data[key] = entry;
+            });
+            return { data, hasAnyValue };
+        }
+
+        // يحفظ نسخة عن الجرد الحالي بالأرشيف (كل الجرودات ضمن آخر 90 يوم، الأحدث أولاً) قبل ما تُمسح الشاشة
+        function archiveCurrentInventory() {
+            const { data, hasAnyValue } = buildCurrentSnapshotData();
+            if (!hasAnyValue) return false; // ما في داعي نؤرشف جرد فاضي
+            const history = loadInventoryHistory();
+            history.unshift({
+                archivedAt: new Date().toISOString(),
+                data,
+                batchFactors: Object.assign({}, batchFactors)
+            });
+            saveInventoryHistory(history);
+            return true;
+        }
+
+        // يحذف جرد محفوظ واحد من الأرشيف (بعد تأكيد كلمة المرور) — محلياً، وبيحاول ينشرها عالسحابة
+        // مباشرة (مو عبر الدمج/الاتحاد المعتاد) عشان الحذف يوصل فعلياً وما يرجع يتدمج من جهاز تاني
+        async function deleteHistoryEntry(archivedAt) {
+            if (VIEW_ONLY || !archivedAt) return;
+            const history = loadInventoryHistory().filter(h => h.archivedAt !== archivedAt);
+            saveInventoryHistory(history);
+            loadPreviousSnapshot();
+            inventoryData.forEach((_, i) => calculateRow(i));
+            renderHistoryTab();
+            showToast('تم حذف الجرد المحفوظ', 'success');
+
+            if (supabaseClient) {
+                try {
+                    await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .update({ history })
+                        .eq('branch_id', window.BRANCH_ID || 'gardens');
+                } catch (e) { console.error('Cloud history delete sync failed', e); }
+            }
+        }
+
+        // يحسب الناتج النهائي لصنف من نسخة أرشيف (بدون لمس الجدول الحالي) — نفس معادلة calculateRow تماماً
+        function computeSnapshotTotal(item, entry, snapBatchFactors) {
+            if (!entry) return null;
+            const packageSize = parseFloat(entry.packageSize) || 1;
+            const input1 = evaluateExpression(entry.input1);
+            const input2 = evaluateExpression(entry.input2);
+            const input3 = evaluateExpression(entry.input3);
+            const input4 = evaluateExpression(entry.input4);
+            const input5 = evaluateExpression(entry.input5);
+            const input6 = evaluateExpression(entry.input6);
+            const input7 = evaluateExpression(entry.input7);
+            const input8 = evaluateExpression(entry.input8);
+            const input9 = evaluateExpression(entry.input9);
+            const input10 = evaluateExpression(entry.input10);
+            const cartonSz = parseFloat(entry.cartonSize);
+            const cartonCnt = evaluateExpression(entry.input11) * ((isFinite(cartonSz) && cartonSz > 0) ? cartonSz : cartonDefaultSize(item));
+            const secondOp = entry.secondOp || '*';
+            const secondVal = parseFloat(entry.secondVal) || 1;
+            const bfRaw = snapBatchFactors ? parseFloat(lookupByItem(snapBatchFactors, item)) : NaN;
+            const bf = (isFinite(bfRaw) && bfRaw > 0) ? bfRaw : 0;
+            const firstSection = (input1 + input2 + input3 + input4 + input9) * packageSize + cartonCnt;
+            let secondSection = input5 + input6 + input7 + input8 + input10;
+            if (!bf) secondSection = secondOp === '*' ? secondSection * secondVal : (secondVal !== 0 ? secondSection / secondVal : 0);
+            let total = firstSection + secondSection;
+            if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
+            if (bf) total = total / 1000 * bf;
+            return total;
+        }
+
+        // يعرض فقط "الفرق عن آخر جرد مؤرشف" كمعلومة بصفوف الجدول — لا يدخل بأي حساب للناتج الحالي
+        function updatePrevDiffDisplay(index, currentTotal) {
+            const el = document.getElementById(`prevDiff-${index}`);
+            if (!el) return;
+            if (!previousSnapshot) { el.textContent = ''; el.className = 'prev-diff'; return; }
+            const item = inventoryData[index];
+            const prevTotal = computeSnapshotTotal(item, lookupByItem(previousSnapshot.data, item), previousSnapshot.batchFactors);
+            if (prevTotal === null) { el.textContent = ''; el.className = 'prev-diff'; return; }
+            const diff = currentTotal - prevTotal;
+            const fmt = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+            const sign = diff > 0 ? '+' : '';
+            el.textContent = `${sign}${fmt(diff)}`;
+            el.title = `الفرق عن آخر جرد محفوظ (${formatHistoryDate(previousSnapshot.archivedAt)}) — كان وقتها ${fmt(prevTotal)}`;
+            el.className = 'prev-diff ' + (diff > 0 ? 'prev-diff-pos' : diff < 0 ? 'prev-diff-neg' : 'prev-diff-zero');
+        }
+
+        function getPrevSnapshotTotalForCard(index) {
+            if (!previousSnapshot) return null;
+            const item = inventoryData[index];
+            return computeSnapshotTotal(item, lookupByItem(previousSnapshot.data, item), previousSnapshot.batchFactors);
+        }
+
+        function startNewInventory() {
+            if (VIEW_ONLY) return;
+            const archived = archiveCurrentInventory();
+            resetInventoryState();
+            loadPreviousSnapshot();
+            inventoryData.forEach((_, i) => calculateRow(i));
+            renderHistoryTab();
+            showToast(archived ? 'تم حفظ الجرد السابق بالأرشيف، وبدأ جرد جديد ✓' : 'بدأ جرد جديد', 'success');
+        }
+
+        function formatHistoryDate(iso) {
+            try { return new Date(iso).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+            catch (e) { return iso; }
+        }
+
+        // يبقى محتفظ فيه آخر عرض للجدول (بعد الفلترة) — يستخدمه زر التصدير عشان يطلع نفس الأرقام المعروضة بالظبط
+        let lastHistoryRender = null;
+
+        // يملأ قائمتي "من" و"إلى" بتواريخ الجرودات المحفوظة فعلياً — ويحافظ على اختيار المستخدم بس لو
+        // نفس مجموعة الجرودات المتاحة ما تغيّرت؛ لو انضاف/انحذف جرد (يعني المجموعة تغيّرت)، يرجع
+        // للافتراضي (من الأقدم إلى الأحدث) — وإلا القائمة ممكن تعلق على جرد قديم صار "من" و"إلى" مع بعض
+        let lastHistoryValidAts = null;
+        function populateHistoryPeriodSelects(historyChronological) {
+            const fromEl = document.getElementById('historyFromSelect');
+            const toEl = document.getElementById('historyToSelect');
+            if (!fromEl || !toEl) return { fromAt: null, toAt: null };
+
+            const validAts = historyChronological.map(s => s.archivedAt);
+            const setChanged = JSON.stringify(validAts) !== JSON.stringify(lastHistoryValidAts);
+            const prevFrom = setChanged ? null : fromEl.value;
+            const prevTo = setChanged ? null : toEl.value;
+
+            const opts = historyChronological.map(s => `<option value="${s.archivedAt}">${formatHistoryDate(s.archivedAt)}</option>`).join('');
+            fromEl.innerHTML = opts;
+            toEl.innerHTML = opts;
+
+            fromEl.value = (prevFrom && validAts.includes(prevFrom)) ? prevFrom : validAts[0];
+            toEl.value = (prevTo && validAts.includes(prevTo)) ? prevTo : validAts[validAts.length - 1];
+
+            lastHistoryValidAts = validAts;
+            return { fromAt: fromEl.value, toAt: toEl.value };
+        }
+
+        function renderHistoryTab() {
+            const wrap = document.getElementById('historyTableWrap');
+            const empty = document.getElementById('historyEmpty');
+            const periodBar = document.getElementById('historyPeriodBar');
+            if (!wrap) return;
+            const history = loadInventoryHistory(); // الأحدث أولاً
+            lastHistoryRender = null;
+            if (history.length === 0) {
+                wrap.innerHTML = '';
+                if (empty) empty.style.display = 'block';
+                if (periodBar) periodBar.style.display = 'none';
+                return;
+            }
+            if (empty) empty.style.display = 'none';
+            if (periodBar) periodBar.style.display = history.length >= 2 ? 'flex' : 'none';
+
+            const historyChronological = [...history].reverse(); // الأقدم أولاً — أوضح لقوائم "من/إلى"
+            const { fromAt, toAt } = populateHistoryPeriodSelects(historyChronological);
+            const fromIdx = fromAt ? history.findIndex(s => s.archivedAt === fromAt) : -1;
+            const toIdx = toAt ? history.findIndex(s => s.archivedAt === toAt) : -1;
+            const hasPeriod = history.length >= 2 && fromIdx !== -1 && toIdx !== -1;
+
+            const historySearchEl = document.getElementById('historySearchInput');
+            const q = normalizeSearch((historySearchEl ? historySearchEl.value : '').trim());
+
+            // نحسب ناتج كل صنف بكل نسخة أرشيف + الفرق بين الفترتين المختارتين (إلى - من)
+            const rows = inventoryData.map(item => {
+                const totals = history.map(snap => computeSnapshotTotal(item, lookupByItem(snap.data, item), snap.batchFactors));
+                const periodDiff = (hasPeriod && totals[toIdx] !== null && totals[fromIdx] !== null) ? (totals[toIdx] - totals[fromIdx]) : null;
+                return { item, totals, periodDiff };
+            }).filter(r => {
+                if (!itemMatchesSearch(r.item, q)) return false;
+                return r.totals.some(t => t !== null && Math.abs(t) > 0.0001);
+            });
+
+            const fmt = n => n === null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+            // صف الإجمالي — مجموع كل عمود تاريخ + مجموع فرق الفترة، لكل الصفوف المعروضة حالياً (بعد الفلترة)
+            const colSums = history.map((_, ci) => rows.reduce((s, r) => s + (r.totals[ci] || 0), 0));
+            const periodDiffSum = rows.reduce((s, r) => s + (r.periodDiff || 0), 0);
+
+            // فرق الفترة يجي مباشرة بعد اسم المادة — عشان النتيجة النهائية تتقرأ أول شي بدون ما تدوّر عالآخر
+            let html = '<table class="history-table"><thead><tr><th>اسم المادة</th><th>فرق الفترة</th>';
+            history.forEach(snap => {
+                html += `<th>${formatHistoryDate(snap.archivedAt)}<button type="button" class="hist-del-btn" title="حذف هالجرد" onclick="confirmDeleteHistoryEntry('${snap.archivedAt}')">🗑️</button></th>`;
+            });
+            html += '<th>وحدة</th></tr></thead><tbody>';
+            if (rows.length === 0) {
+                html += `<tr><td colspan="${3 + history.length}" style="text-align:center;color:#999;padding:20px">ما في نتائج</td></tr>`;
+            } else {
+                rows.forEach(r => {
+                    const pdClass = r.periodDiff === null ? '' : (r.periodDiff > 0 ? 'prev-diff-pos' : r.periodDiff < 0 ? 'prev-diff-neg' : 'prev-diff-zero');
+                    html += `<tr><td class="hist-name">${r.item.name}</td>`;
+                    html += `<td class="hist-val hist-month-diff ${pdClass}">${hasPeriod ? fmt(r.periodDiff) : '—'}</td>`;
+                    r.totals.forEach(t => { html += `<td class="hist-val">${fmt(t)}</td>`; });
+                    html += `<td class="hist-unit">${r.item.unit}</td>`;
+                    html += '</tr>';
+                });
+                html += '<tr class="hist-total-row"><td class="hist-name">الإجمالي</td>';
+                html += `<td class="hist-val hist-month-diff">${hasPeriod ? fmt(periodDiffSum) : '—'}</td>`;
+                colSums.forEach(s => { html += `<td class="hist-val">${fmt(s)}</td>`; });
+                html += '<td></td></tr>';
+            }
+            html += '</tbody></table>';
+            wrap.innerHTML = html;
+
+            lastHistoryRender = { history, rows, colSums, periodDiffSum, hasPeriod, fromAt, toAt };
+        }
+
+        function exportHistoryCSV() {
+            if (!lastHistoryRender || lastHistoryRender.rows.length === 0) {
+                showToast('ما في بيانات جرودات للتصدير', 'warning');
+                return;
+            }
+            const { history, rows, colSums, periodDiffSum, hasPeriod } = lastHistoryRender;
+            const fmt = n => n === null || n === undefined ? '' : Number(n.toFixed(2));
+            const headers = ['اسم المادة', 'فرق الفترة', ...history.map(s => formatHistoryDate(s.archivedAt)), 'وحدة'];
+            const lines = [headers.map(csvEscape).join(',')];
+            rows.forEach(r => {
+                const cols = [r.item.name, hasPeriod ? fmt(r.periodDiff) : '', ...r.totals.map(fmt), r.item.unit];
+                lines.push(cols.map(csvEscape).join(','));
+            });
+            const totalCols = ['الإجمالي', hasPeriod ? fmt(periodDiffSum) : '', ...colSums.map(fmt), ''];
+            lines.push(totalCols.map(csvEscape).join(','));
+            downloadFile('﻿' + lines.join('\n'), `فرق_الفترة_${(window.BRANCH_ID || 'branch')}_${todayDateStr()}.csv`, 'text/csv;charset=utf-8;');
+            showToast('تم تصدير فرق الفترة ✓', 'success');
+        }
+        function todayDateStr() {
+            const d = new Date();
+            return d.toISOString().slice(0, 10);
         }
 
         // ─── EXPORT ───
@@ -840,9 +1467,21 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
         }
+        // كل 20 حفظة تلقائية (يعني كل 20 إدخال تقريباً) بتصير مزامنة صامتة بالخلفية مع السحابة،
+        // وبعدها العداد يرجع صفر ويبلش يعد من جديد. صامتة بالكامل — ما بتوقف ولا تقاطع أي شغل إطلاقاً
+        // (نفس مسار المزامنة التلقائية الآمن: بترفع بس، ما بتمسح ولا تستبدل شي محلي أبداً)
+        let syncCheckpointCount = 0;
+        const SYNC_EVERY_N_SAVES = 20;
         function triggerAutoSave() {
             clearTimeout(autoSaveTimer);
-            autoSaveTimer = setTimeout(() => saveData(true), 2000);
+            autoSaveTimer = setTimeout(() => {
+                saveData(true);
+                syncCheckpointCount++;
+                if (syncCheckpointCount >= SYNC_EVERY_N_SAVES) {
+                    syncCheckpointCount = 0;
+                    if (typeof syncWithCloud === 'function') syncWithCloud(true);
+                }
+            }, 2000);
         }
         function lockInput(input) {
             // القفل فقط إذا فيها قيمة (غير فارغة وغير صفر) — ثم الإغلاق
@@ -877,7 +1516,7 @@
         // ═══════════ معامل التحويل إلى باتش ═══════════
         function factorKey(index) { const it = inventoryData[index]; return it.sku + '||' + it.name; }
         function getBatchFactor(index) {
-            const v = parseFloat(batchFactors[factorKey(index)]);
+            const v = parseFloat(lookupByItem(batchFactors, inventoryData[index]));
             return (isFinite(v) && v > 0) ? v : 0;
         }
         function getRawResult(index) {
@@ -1039,13 +1678,14 @@
             const pkgEl = document.getElementById(`package-${idx}`);
             const packageSize = pkgEl ? (parseFloat(pkgEl.value) || 1) : (parseFloat(item.packageSize) || 1);
             let total = 0;
-            for (let k = 1; k <= 8; k++) {
+            for (const k of ROW_KS) {
                 const el = document.getElementById(`input${k}-${idx}`);
                 if (!el) continue;
                 const v = evaluateExpression(el.value);
                 if (!isFinite(v)) continue;
-                total += (k <= 4) ? v * packageSize : v;
+                total += PKG_KS.includes(k) ? v * packageSize : v;
             }
+            total += evaluateExpression((document.getElementById(`input${CARTON_K}-${idx}`) || {}).value) * cartonSizeOf(idx);
             // نفس قاعدة المحرك: الإدخال بالكيلو/اللتر لهذه الوحدات
             if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
             return total ? parseFloat(total.toFixed(5)) : '';
@@ -1093,8 +1733,8 @@
         function exportRangeXLSX(id, title, startIdx, endIdx) { exportSheetObjXLSX(rangeSheet(id, title, startIdx, endIdx)); }
         function sheetIdForSectionLabel(label) {
             // شيتات مرج الحمام المرقمة أولاً (عناوينها تحوي كلمات تتقاطع مع شيتات الجاردنز)
-            if (label.includes('شيت الجرد ١')) return 'sheet1';
-            if (label.includes('شيت الجرد ٢')) return 'sheet2';
+            if (label.includes('شيت الجرد 1') || label.includes('شيت الجرد ١')) return 'sheet1';
+            if (label.includes('شيت الجرد 2') || label.includes('شيت الجرد ٢')) return 'sheet2';
             // ملاحظة: "main" (الشيت الموحد القديم) لم يعد موجوداً — قسم "الترتيب الرسمي" الآن يُصدَّر بالفهرس مباشرة (rangeSheet)
             if (label.includes('خارج الشيت')) return null;
             if (label.includes('مشروبات')) return 'drinks';
@@ -1131,7 +1771,7 @@
             ctx.fillText('\uD83E\uDD64 فرق الماتركس', W - 20, 34);
             ctx.fillStyle = '#90a4ae';
             ctx.font = '13px Tahoma, Arial';
-            ctx.fillText(new Date().toLocaleDateString('ar-EG'), W - 20, 60);
+            ctx.fillText(new Date().toLocaleDateString('ar-EG-u-nu-latn'), W - 20, 60);
             // رأس الجدول
             let y = headH;
             ctx.fillStyle = '#1a1f2e';
@@ -1181,6 +1821,316 @@
                 showToast('\u2705 تم تنزيل صورة فرق الماتركس', 'success');
             }, 'image/png');
         }
+        // ═══════════ 🖼️ صورة الفروقات (الاسم + الفرق) للتدقيق — قراءة فقط، ما بتغيّر أي قيمة ═══════════
+        // الترتيب: أصناف diffPhotoPriority (+ الماتركس والمياه) أول شي، وبعدها الباقي — وكل مجموعة من الأكبر للأصغر بالقيمة المطلقة
+        // بتجمع الفروقات مرتبة — مشتركة بين الصورة ورسالة الواتساب
+        function collectDiffRows() {
+            if (!Object.keys(systemData || {}).length) { showToast('ارفع بيانات النظام أول عشان تنحسب الفروقات', 'error'); return null; }
+            const prio = (typeof diffPhotoPriority !== 'undefined' ? diffPhotoPriority : []).map(s => s.toLowerCase());
+            const always = (typeof diffAlwaysShow !== 'undefined' ? diffAlwaysShow : []).map(s => s.toLowerCase());
+            const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', 'باتش': 'باتش', Batch: 'باتش' };
+            const top = [], rest = [], bySku = {}, zeroRows = [];
+            let zero = 0, noSys = 0;
+            inventoryData.forEach((it, i) => {
+                const sys = systemData[it.sku.toLowerCase()];
+                if (sys === undefined) { noSys++; return; }
+                const qty = parseFloat((document.getElementById(`result-${i}`) || { textContent: '0' }).textContent.replace(/,/g, '')) || 0;
+                const diff = qty - sys;
+                const row = { name: it.name, diff, unit: UNIT_AR[resultUnitOf(i)] || resultUnitOf(i) };
+                bySku[it.sku.toLowerCase()] = row;
+                if (Math.abs(diff) < 0.005) { zero++; if (!always.includes(it.sku.toLowerCase()) && isItemTouched(i)) zeroRows.push(row); return; }
+                if (always.includes(it.sku.toLowerCase())) return; // بتطلع بقسم الصحون تحت
+                (prio.includes(it.sku.toLowerCase()) || it.category === 'matrix' || it.category === 'water' ? top : rest).push(row);
+            });
+            // أزواج بتعوّض بعض: الفرق الصافي = مجموع فروقاتهم (بيطلع بس لما كل أصناف الزوج إلها رصيد بالنظام)
+            const pairs = (typeof diffPairs !== 'undefined' ? diffPairs : []).map(pr => {
+                const parts = pr.skus.map(sk => bySku[sk.toLowerCase()]);
+                if (parts.some(x => !x)) return null;
+                return { title: pr.title, parts, net: { diff: parts.reduce((t, x) => t + x.diff, 0), unit: parts[0].unit } };
+            }).filter(Boolean);
+            // الصحون والعلب المهمة: دايماً ظاهرة بالترتيب المحدد، حتى لو فرقها 0
+            const dishes = always.map(sk => bySku[sk]).filter(Boolean).map(r => ({ ...r, dish: true }));
+            const byAbs = (a, b) => Math.abs(b.diff) - Math.abs(a.diff);
+            top.sort(byAbs); rest.sort(byAbs);
+            if (!top.length && !rest.length && !dishes.length) { showToast('✅ ما في ولا فرق — كل الأصناف متطابقة', 'success'); return null; }
+            const diffCount = top.length + rest.length + dishes.filter(r => Math.abs(r.diff) >= 0.005).length;
+            return { top, rest, zero, noSys, pairs, dishes, diffCount, zeroRows };
+        }
+        const DIFF_SECTIONS = ['🧃 التعبئة والإنتاج والماتركس', '📦 باقي المواد'];
+        const DISHES_TITLE = '🍽️ الصحون والعلب — كلها حتى اللي فرقها 0';
+        const PAIRS_TITLE = '⚖️ الفرق الصافي — أصناف بتعوّض بعض';
+        const diffNum = r => Math.abs(r.diff) < 0.005 ? '0' : (r.diff > 0 ? '+' : '−') + Math.abs(r.diff).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        const pairDetail = pr => pr.parts.map(x => `${x.name} ${diffNum(x)}`).join('  ·  ');
+
+        // ═══════════ 💬 إرسال الفروقات كرسالة نص لواتساب السوبر فايزر مباشرة ═══════════
+        const SUPERVISOR_WHATSAPP = '962796497707';
+        // ═══════════ ⚠️ إرسال السوالب: كل صنف رصيده بفوديكس (ملف المستويات) بالسالب ═══════════
+        // سالب = غالباً فاتورة مش مدخلة (مواد) أو إنتاج مش منتج على فوديكس (P-/SP-)
+        // رقم بإشارته (+/-) لرسائل الواتساب — علامة اتجاه (LRM) عشان الإشارة ما تنقلب للجهة التانية
+        function waNum(v) {
+            if (Math.abs(v) < 0.005) return '0';
+            return '\u200E' + (v > 0 ? '+' : '-') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '\u200E';
+        }
+        // اسم الصنف بفوديكس من شيتات الجرد (لما ما يكون في اسم من ملف المستويات)
+        function sheetName(sk) {
+            if (typeof countSheets === 'undefined') return '';
+            for (const sh of countSheets) for (const e of sh.items) if (String(e.s).toLowerCase() === sk) return e.n;
+            return '';
+        }
+        function sendNegativesWhatsApp() {
+            const skus = Object.keys(systemData || {});
+            if (!skus.length) { showToast('ارفع ملف المستويات (بيانات النظام) أول', 'error'); return; }
+            const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', BATCH: 'باتش' };
+            const pageItem = sk => inventoryData.find(it => it.sku.toLowerCase() === sk);
+            const neg = skus.filter(sk => systemData[sk] < -0.0049).map(sk => {
+                const m = sysMeta[sk] || {}, it = pageItem(sk);
+                const u = String(m.unit || (it && it.unit) || '').toUpperCase();
+                return { sk, q: systemData[sk], name: m.name || (it && it.name) || sheetName(sk) || sk.toUpperCase(), unit: UNIT_AR[u] || u.toLowerCase() };
+            }).sort((a, b) => a.q - b.q);
+            if (!neg.length) { showToast('✅ ما في ولا صنف بالسالب بملف المستويات', 'success'); return; }
+            const RLM = '\u200F';
+            const isProd = x => /^s?p-/i.test(x.sk);
+            const groups = [['📄 مواد — غالباً فاتورة مش مدخلة', neg.filter(x => !isProd(x))], ['🏭 إنتاج — غالباً إنتاج مش منتج على فوديكس', neg.filter(isProd)]];
+            const lines = [`*رصيد سالب — ${window.BRANCH_NAME || ''}*`,
+                new Date().toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })];
+            groups.forEach(([title, rows]) => {
+                if (!rows.length) return;
+                lines.push('', `*${title}*`);
+                rows.forEach(x => lines.push(`${RLM}${x.name}: ${waNum(x.q)} ${x.unit}`, ''));
+                lines.pop(); // بلا سطر فاضي زيادة بآخر المجموعة
+            });
+            lines.push('', `${neg.length} صنف بالسالب`);
+            sendWhatsApp(lines.join('\n'), SUPERVISOR_WHATSAPP, 'السوالب للسوبر فايزر');
+        }
+
+        function sendDiffWhatsApp() {
+            const d = collectDiffRows();
+            if (!d) return;
+            const RLM = '\u200F';
+            const lines = [`*فروقات الجرد — ${window.BRANCH_NAME || ''}*`,
+                new Date().toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }),
+                'الفرق = الجرد − النظام'];
+            if (d.dishes.length) {
+                lines.push('', `*${DISHES_TITLE}*`);
+                d.dishes.forEach(r => lines.push(`${RLM}${r.name}: ${Math.abs(r.diff) < 0.005 ? '0 ✅' : waNum(r.diff) + ' ' + r.unit + ' ❌'}`));
+            }
+            if (d.pairs.length) {
+                lines.push('', `*${PAIRS_TITLE}*`);
+                d.pairs.forEach(pr => {
+                    lines.push(`${RLM}*${pr.title}: صافي ${waNum(pr.net.diff)} ${pr.net.unit}*`);
+                    lines.push(`${RLM}    (${pr.parts.map(x => `${x.name} ${waNum(x.diff)}`).join(' + ')})`);
+                });
+            }
+            [[DIFF_SECTIONS[0], d.top], [DIFF_SECTIONS[1], d.rest]].forEach(([title, rows]) => {
+                if (!rows.length) return;
+                lines.push('', `*${title}*`);
+                rows.forEach(r => lines.push(`${RLM}${r.name}: ${waNum(r.diff)} ${r.unit}`));
+            });
+            const foot = [`${d.diffCount} صنف فيه فرق`, `${d.zero} صنف بدون فرق`];
+            if (d.noSys) foot.push(`${d.noSys} صنف ما إله رصيد بالنظام`);
+            lines.push('', foot.join(' · '));
+            lines.push(...oddWhatsAppLines()); // الأرقام غير المنطقية
+            // آخر الرسالة: الأصناف اللي انعدّت وما فيها فروقات
+            if (d.zeroRows.length) {
+                lines.push('', `*✅ بدون فروقات (${d.zeroRows.length})*`);
+                d.zeroRows.forEach(r => lines.push(`${RLM}${r.name} ✅`));
+            }
+            sendWhatsApp(lines.join('\n'), SUPERVISOR_WHATSAPP, 'الفروق للسوبر فايزر');
+        }
+        // ═══════════ 🚩 الأرقام غير المنطقية — تنبيه لأخطاء الإدخال (كيلو بدل غرام، فاتورة غلط، فاصلة بمكان غلط...) ═══════════
+        // الحدود قابلة للتعديل من نافذة «🚩 أرقام غير منطقية» وبتنحفظ على الجهاز
+        const ODD_LS_KEY = 'oddCfg_' + (window.BRANCH_ID || 'gardens') + '_v2';
+        // فرق غير منطقي = فرق كبير بالكمية نفسها (مثلاً 10 كيلو) — الحدود قابلة للتعديل من النافذة
+        const ODD_DEFAULTS = { absG: 10000, absPC: 100, absB: 5, zero: false };
+        function loadOddCfg() { try { return Object.assign({}, ODD_DEFAULTS, JSON.parse(localStorage.getItem(ODD_LS_KEY)) || {}); } catch (e) { return Object.assign({}, ODD_DEFAULTS); } }
+        function saveOddCfg(c) { try { localStorage.setItem(ODD_LS_KEY, JSON.stringify(c)); } catch (e) {} }
+        function isItemTouched(i) {
+            return INPUT_NAMES.some(n => {
+                const el = document.getElementById(`${n}-${i}`); return el && String(el.value || '').trim() !== '';
+            });
+        }
+        function collectOddRows() {
+            const cfg = loadOddCfg();
+            const sysAll = systemData || {};
+            if (!Object.keys(sysAll).length) return { rows: [], cfg, noSys: true };
+            const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', 'باتش': 'باتش', Batch: 'باتش' };
+            const rows = [];
+            inventoryData.forEach((it, i) => {
+                const sys = sysAll[it.sku.toLowerCase()];
+                if (sys === undefined) return;
+                const touched = isItemTouched(i);
+                if (!touched && !cfg.zero) return; // اللي ما انعد ما بنحسبه غير منطقي إلا إذا طلبت
+                const cnt = parseFloat((document.getElementById(`result-${i}`) || { textContent: '0' }).textContent.replace(/,/g, '')) || 0;
+                const u = resultUnitOf(i);
+                const minAbs = (u === 'G' || u === 'ML') ? cfg.absG : (u === 'باتش' || u === 'Batch') ? cfg.absB : cfg.absPC;
+                const diff = cnt - sys;
+                if (!(minAbs > 0) || Math.abs(diff) < minAbs) return;
+                rows.push({ i, name: it.name, sku: it.sku, cnt, sys, diff, unit: UNIT_AR[u] || u, touched });
+            });
+            rows.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+            return { rows, cfg, noSys: false };
+        }
+        function openOddModal() {
+            const cfg = loadOddCfg();
+            ['absG', 'absPC', 'absB'].forEach(k => { const el = document.getElementById('odd_' + k); if (el) el.value = cfg[k]; });
+            ['zero'].forEach(k => { const el = document.getElementById('odd_' + k); if (el) el.checked = !!cfg[k]; });
+            renderOddList();
+            document.getElementById('oddModal').classList.add('show');
+        }
+        function closeOddModal() { document.getElementById('oddModal').classList.remove('show'); }
+        function onOddCfgChange() {
+            const cfg = loadOddCfg();
+            ['absG', 'absPC', 'absB'].forEach(k => { const el = document.getElementById('odd_' + k); if (el && el.value !== '') cfg[k] = Math.max(0, parseFloat(el.value) || 0); });
+            ['zero'].forEach(k => { const el = document.getElementById('odd_' + k); if (el) cfg[k] = el.checked; });
+            saveOddCfg(cfg); renderOddList();
+        }
+        function resetOddCfg() { saveOddCfg(Object.assign({}, ODD_DEFAULTS)); openOddModal(); }
+        function renderOddList() {
+            const box = document.getElementById('oddList'); if (!box) return;
+            const { rows, noSys } = collectOddRows();
+            const t = document.getElementById('oddTitle');
+            if (t) t.textContent = `🚩 أرقام غير منطقية${noSys ? '' : ` (${rows.length})`}`;
+            box.innerHTML = noSys ? '<div class="bc-empty">ارفع بيانات النظام أول عشان نقارن</div>'
+                : !rows.length ? '<div class="bc-empty">✅ ما في ولا رقم غريب حسب الحدود الحالية</div>'
+                : rows.map(r => `<div class="odd-row sev${Math.abs(r.diff) >= 2 * ((r.unit === 'غرام' || r.unit === 'مل') ? loadOddCfg().absG : r.unit === 'باتش' ? loadOddCfg().absB : loadOddCfg().absPC) ? 5 : 3}" onclick="closeOddModal(); jumpToUncountedItem(${r.i})"><div class="odd-top"><b>${r.name}</b><span class="odd-nums">الفرق ${waNum(r.diff)} ${r.unit}</span></div><div class="odd-why">جرد ${r.touched ? r.cnt.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'ما انعد'} · نظام ${r.sys.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div></div>`).join('');
+        }
+        function oddWhatsAppLines() {
+            const { rows, noSys } = collectOddRows();
+            if (noSys) return [];
+            const RLM = '‏';
+            const out = ['', '*🚩 فرق غير منطقي*'];
+            if (!rows.length) { out.push('✅ ما في'); return out; }
+            rows.forEach(r => out.push(`${RLM}${r.name}: ${waNum(r.diff)} ${r.unit}`));
+            return out;
+        }
+
+        // نافذة الإرسال المشتركة (wa-send.js) — وإذا مش محمّلة لأي سبب: فتح مباشر للرقم الافتراضي زي قبل
+        function sendWhatsApp(text, number, label) {
+            if (typeof openWhatsAppSend === 'function') return openWhatsAppSend(text, number, label);
+            const url = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+            const w = window.open(url, '_blank');
+            if (!w) location.href = url;
+        }
+
+        function exportDiffPhoto(mode) {
+            const d = collectDiffRows();
+            if (!d) return;
+            const { top, rest, zero, noSys, pairs, dishes, diffCount } = d;
+            const pairH = 60;
+
+            // الفرق أول عمود (يمين) بعرض قد أطول رقم، والاسم لاصق فيه مباشرة — عرض الصورة قد المحتوى
+            const rowH = 44, secH = 40, headH = 96, footH = 64, S = 2, PAD = 20, GAP = 22;
+            const F = 'Tahoma, Arial, sans-serif';
+            const branch = window.BRANCH_NAME || '';
+            const sections = [[DISHES_TITLE, dishes], [DIFF_SECTIONS[0], top], [DIFF_SECTIONS[1], rest]].filter(s => s[1].length);
+            const diffText = r => diffNum(r) + ' ' + r.unit + (r.dish ? (Math.abs(r.diff) < 0.005 ? ' ✅' : ' ❌') : '');
+            const titleTxt = `فروقات الجرد — ${branch}`;
+            const subTxt = new Date().toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) + '  ·  الفرق = الجرد − النظام';
+            const foot = [`${diffCount} صنف فيه فرق`, `${zero} صنف بدون فرق`];
+            if (noSys) foot.push(`${noSys} صنف ما إله رصيد بالنظام`);
+            const footTxt = foot.join('  ·  ');
+            const m = document.createElement('canvas').getContext('2d');
+            const wOf = (font, t) => { m.font = font; return m.measureText(t).width; };
+            const all = dishes.concat(top, rest);
+            const pairNetTxt = pr => 'صافي ' + diffText(pr.net);
+            const diffW = Math.ceil(Math.max(wOf(`bold 15px ${F}`, 'الفرق'), ...all.map(r => wOf(`bold 17px ${F}`, diffText(r))), ...pairs.map(pr => wOf(`bold 17px ${F}`, pairNetTxt(pr)))));
+            const NAME_MAX = 360;
+            const nameW = Math.ceil(Math.min(NAME_MAX, Math.max(...all.map(r => wOf(`16px ${F}`, r.name)), ...sections.map(sc => wOf(`bold 15px ${F}`, sc[0])),
+                ...(pairs.length ? [wOf(`bold 15px ${F}`, PAIRS_TITLE)] : []), ...pairs.map(pr => wOf(`bold 16px ${F}`, pr.title)), ...pairs.map(pr => wOf(`13px ${F}`, pairDetail(pr))))));
+            const W = Math.ceil(Math.max(PAD * 2 + diffW + GAP + nameW, wOf(`bold 24px ${F}`, titleTxt) + PAD * 2, wOf(`13px ${F}`, subTxt) + PAD * 2, wOf(`13px ${F}`, footTxt) + PAD * 2));
+            const H = headH + (pairs.length ? secH + pairs.length * pairH : 0) + sections.reduce((h, sc) => h + secH + sc[1].length * rowH, 0) + footH;
+            const canvas = document.createElement('canvas');
+            canvas.width = W * S; canvas.height = H * S;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(S, S);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+            ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.textAlign = 'right';
+            ctx.fillStyle = '#1a237e'; ctx.font = `bold 24px ${F}`;
+            ctx.fillText(titleTxt, W - PAD, 34);
+            ctx.fillStyle = '#607d8b'; ctx.font = `13px ${F}`;
+            ctx.fillText(subTxt, W - PAD, 64);
+            const diffRight = W - PAD;                    // بداية عمود الفرق (أقصى اليمين)
+            const sepX = W - PAD - diffW - GAP / 2;       // خط فاصل خفيف بين العمودين
+            const nameRight = W - PAD - diffW - GAP;      // الاسم مباشرة بعد الفرق
+            let y = headH;
+            if (pairs.length) {
+                ctx.fillStyle = '#fff3e0'; ctx.fillRect(0, y, W, secH);
+                ctx.fillStyle = '#e65100'; ctx.font = `bold 15px ${F}`; ctx.textAlign = 'right';
+                ctx.fillText('الفرق', diffRight, y + secH / 2);
+                ctx.fillText(PAIRS_TITLE, nameRight, y + secH / 2, nameW);
+                y += secH;
+                pairs.forEach(pr => {
+                    ctx.fillStyle = '#fffaf3'; ctx.fillRect(0, y, W, pairH);
+                    ctx.textAlign = 'right';
+                    const nd = pr.net.diff;
+                    ctx.fillStyle = Math.abs(nd) < 0.005 ? '#607d8b' : nd > 0 ? '#2e7d32' : '#c62828'; ctx.font = `bold 17px ${F}`;
+                    ctx.fillText(pairNetTxt(pr), diffRight, y + pairH / 2);
+                    ctx.fillStyle = '#212121'; ctx.font = `bold 16px ${F}`;
+                    ctx.fillText(pr.title, nameRight, y + 20, nameW);
+                    ctx.fillStyle = '#607d8b'; ctx.font = `13px ${F}`;
+                    ctx.fillText(pairDetail(pr), nameRight, y + 42, nameW);
+                    ctx.strokeStyle = '#ffe0b2';
+                    ctx.beginPath(); ctx.moveTo(0, y + pairH); ctx.lineTo(W, y + pairH); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(sepX, y + 8); ctx.lineTo(sepX, y + pairH - 8); ctx.stroke();
+                    y += pairH;
+                });
+            }
+            sections.forEach(([title, rows]) => {
+                ctx.fillStyle = '#e8eaf6'; ctx.fillRect(0, y, W, secH);
+                ctx.fillStyle = '#1a237e'; ctx.font = `bold 15px ${F}`; ctx.textAlign = 'right';
+                ctx.fillText('الفرق', diffRight, y + secH / 2);
+                ctx.fillText(title, nameRight, y + secH / 2, nameW);
+                y += secH;
+                rows.forEach((r, k) => {
+                    ctx.fillStyle = k % 2 ? '#f7f8fc' : '#ffffff'; ctx.fillRect(0, y, W, rowH);
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = Math.abs(r.diff) < 0.005 ? '#607d8b' : r.diff > 0 ? '#2e7d32' : '#c62828'; ctx.font = `bold 17px ${F}`;
+                    ctx.fillText(diffText(r), diffRight, y + rowH / 2);
+                    ctx.fillStyle = '#212121';
+                    let fs = 16; ctx.font = `${fs}px ${F}`;
+                    while (fs > 11 && ctx.measureText(r.name).width > nameW) { fs--; ctx.font = `${fs}px ${F}`; }
+                    ctx.fillText(r.name, nameRight, y + rowH / 2, nameW);
+                    ctx.strokeStyle = '#eceff1';
+                    ctx.beginPath(); ctx.moveTo(0, y + rowH); ctx.lineTo(W, y + rowH); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(sepX, y + 8); ctx.lineTo(sepX, y + rowH - 8); ctx.stroke();
+                    y += rowH;
+                });
+            });
+            ctx.fillStyle = '#607d8b'; ctx.font = `13px ${F}`; ctx.textAlign = 'right';
+            ctx.fillText(footTxt, W - PAD, y + footH / 2);
+
+            const fname = `diff_${window.BRANCH_ID || 'branch'}_${new Date().toISOString().slice(0, 10)}.png`;
+            canvas.toBlob(blob => {
+                const download = () => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = fname;
+                    document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 3000);
+                    showToast('✅ تم تنزيل صورة الفروقات', 'success');
+                };
+                if (mode !== 'share') { download(); return; }
+                // مشاركة: نافذة المشاركة تبع التلفون (واتساب...) — ولو فشلت لأي سبب بنزّلها بدالها
+                const file = new File([blob], fname, { type: 'image/png' });
+                navigator.share({ files: [file], title: `فروقات الجرد — ${branch}` })
+                    .catch(err => {
+                        if (err && err.name === 'AbortError') return;
+                        showToast('ما زبطت المشاركة — نزّلت الصورة بدالها', 'error');
+                        download();
+                    });
+            }, 'image/png');
+        }
+        // زر المشاركة بيطلع بس إذا المتصفح بيقدر يشارك صور
+        function canShareImages() {
+            try {
+                return !!(navigator.canShare && typeof File !== 'undefined' &&
+                    navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })] }));
+            } catch (e) { return false; }
+        }
+        (function showDiffShareBtn() {
+            const run = () => { const b = document.getElementById('diffShareBtn'); if (b && canShareImages()) b.style.display = ''; };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+        })();
         function renderCsvBar() {
             const bar = document.getElementById('csvBar');
             if (!bar || typeof countSheets === 'undefined') return;
@@ -1241,7 +2191,7 @@
                 const now = Date.now();
                 if (now - lastZeroTap < 500) {
                     lastZeroTap = 0;
-                    const cm = opBarTarget.id.match(/^cinput(\d)-(\d+)$/);
+                    const cm = opBarTarget.id.match(/^cinput(\d+)-(\d+)$/);
                     if (cm) unlockCardCell(parseInt(cm[1]), parseInt(cm[2]));
                     else if (opBarTarget.id.indexOf('batchf-') === 0) unlockFactor(opBarTarget);
                     else unlockInput(opBarTarget);
@@ -1280,9 +2230,25 @@
             const open = !toolsOpen();
             try { localStorage.setItem(TOOLS_LS_KEY, open ? '1' : '0'); } catch (e) {}
             applyToolsState();
+            if (!open) {
+                // تصفير البحث لما نطوي اللوحة — يفتحها المرة الجاية وكل الكبسات ظاهرة من جديد
+                const ts = document.getElementById('toolsSearchInput');
+                if (ts) { ts.value = ''; filterToolsButtons(); }
+            }
             if (open) setTimeout(() => document.getElementById('toolsPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
         }
         document.addEventListener('DOMContentLoaded', applyToolsState);
+
+        // بحث سريع بين كبسات لوحة الأدوات — بيدوّر بنص الكبسة (يلقط "مزامنة" أو "Sync" حسب المكتوب بالكبسة)
+        function filterToolsButtons() {
+            const input = document.getElementById('toolsSearchInput');
+            const q = (input ? input.value : '').trim().toLowerCase();
+            document.querySelectorAll('.tools-controls > .btn').forEach(btn => {
+                const extra = (btn.dataset.search || '').toLowerCase();
+                const match = !q || btn.textContent.toLowerCase().includes(q) || extra.includes(q);
+                btn.style.display = match ? '' : 'none';
+            });
+        }
 
         // ═══════════ شريحة الصنف النشط: تعرف أين أنت واقف بالضبط ═══════════
         function sectionOf(index) {
@@ -1379,7 +2345,7 @@
         function commitCell(el) {
             const fromCard = el && el.id && el.id.indexOf('cinput') === 0;
             if (fromCard) {
-                const m = el.id.match(/^cinput(\d)-(\d+)$/);
+                const m = el.id.match(/^cinput(\d+)-(\d+)$/);
                 if (m) lockCardCell(parseInt(m[1]), parseInt(m[2]));
             } else if (el) lockInput(el);
             const bar = document.getElementById('opBar');
@@ -1402,14 +2368,15 @@
                 setTimeout(() => {
                     if (Date.now() - dblGuard < 400) return; // كان دبل كليك
                     if (!el.readOnly) return;
-                    const m = el.id.match(/^input(\d)-(\d+)$/);
+                    const m = el.id.match(/^input(\d+)-(\d+)$/);
                     if (!m) return;
                     const idx = m[2];
-                    for (let k = parseInt(m[1]) + 1; k <= 8; k++) {
-                        const nxt = document.getElementById(`input${k}-${idx}`);
+                    const pos = NAV_KS.indexOf(parseInt(m[1]));
+                    for (let p = pos + 1; p < NAV_KS.length; p++) {
+                        const nxt = document.getElementById(`input${NAV_KS[p]}-${idx}`);
                         if (nxt && !nxt.readOnly) { nxt.focus(); return; }
                     }
-                    for (let k = 1; k <= 8; k++) {
+                    for (const k of ROW_KS) {
                         const nxt = document.getElementById(`input${k}-${idx}`);
                         if (nxt && !nxt.readOnly) { nxt.focus(); return; }
                     }
@@ -1523,7 +2490,7 @@
             const now = Date.now();
             if (now - lastZeroKey < 500) {
                 lastZeroKey = 0;
-                const cm = el.id.match(/^cinput(\d)-(\d+)$/);
+                const cm = el.id.match(/^cinput(\d+)-(\d+)$/);
                 if (cm) unlockCardCell(parseInt(cm[1]), parseInt(cm[2]));
                 else if (el.id.indexOf('batchf-') === 0) unlockFactor(el);
                 else unlockInput(el);
@@ -1567,20 +2534,21 @@
         // زر طرد/حبة: يعتمد الخانة الحالية (مثل إنتر) ثم يقفز لأول خانة فارغة أو صفر بالمجموعة المطلوبة بنفس الصف
         // طرد = الخانات 1-4 (تُضرب بحجم الطرد) ، حبة = الخانات 5-8
         function goToGroupCell(startN) {
+            const ks = startN === 1 ? PKG_KS : UNIT_KS;
             const cur = opBarTarget;
             if (!cur) return;
             // داخل بطاقة: تنقّل بين مرايا cinput لنفس الصنف
             if (cur.id.indexOf('cinput') === 0) {
-                const m = cur.id.match(/^cinput(\d)-(\d+)$/);
+                const m = cur.id.match(/^cinput(\d+)-(\d+)$/);
                 if (!m) return;
                 const idx = m[2];
                 if (!cur.readOnly && typeof cellHasValue === 'function' && cellHasValue(cur)) lockCardCell(parseInt(m[1]), parseInt(idx));
                 let t = null;
-                for (let k = startN; k < startN + 4; k++) {
+                for (const k of ks) {
                     const el = document.getElementById(`cinput${k}-${idx}`);
                     if (el && !el.readOnly && !cellHasValue(el)) { t = el; break; }
                 }
-                if (!t) for (let k = startN; k < startN + 4; k++) {
+                if (!t) for (const k of ks) {
                     const el = document.getElementById(`cinput${k}-${idx}`);
                     if (el && !el.readOnly) { t = el; break; }
                 }
@@ -1592,12 +2560,12 @@
             const idx = row.dataset.index;
             if (cur.id.indexOf('input') === 0) lockInput(cur); // مثل إنتر: يقفل إن كانت فيها قيمة
             let target = null;
-            for (let k = startN; k < startN + 4; k++) {
+            for (const k of ks) {
                 const el = document.getElementById(`input${k}-${idx}`);
                 if (el && !el.readOnly && !cellHasValue(el)) { target = el; break; } // فارغة أو صفر
             }
             if (!target) {
-                for (let k = startN; k < startN + 4; k++) {
+                for (const k of ks) {
                     const el = document.getElementById(`input${k}-${idx}`);
                     if (el && !el.readOnly) { target = el; break; } // وإلا أول غير مقفلة
                 }
@@ -1660,13 +2628,24 @@
 
 
         // ═══════════ ترتيب وتثبيت الأعمدة (غير الإدخالية) ═══════════
-        const COL_LS_KEY = 'colLayout_v2';
-        const COL_DEFAULT = { order: ['name', 'result', 'batch', 'diff', 'min', 'pkg'], pinned: 'name', hidden: [] };
+        const COL_LS_KEY = 'colLayout_v3';
+        const COL_DEFAULT = { order: ['name', 'diff', 'result', 'batch', 'min', 'pkg'], pinned: 'name', hidden: [] };
         const COL_LABELS = { name: 'اسم المادة', result: 'الناتج', batch: 'باتش /1000', diff: 'الفرق', min: 'الحد الأدنى', pkg: 'حجم الطرد' };
+        function validColLayout(c) {
+            return c && Array.isArray(c.order) && c.order.length === 6 && COL_DEFAULT.order.every(k => c.order.includes(k));
+        }
         function loadColLayout() {
             try {
                 const c = JSON.parse(localStorage.getItem(COL_LS_KEY));
-                if (c && Array.isArray(c.order) && c.order.length === 6 && COL_DEFAULT.order.every(k => c.order.includes(k))) return c;
+                if (validColLayout(c)) return c;
+                // ترحيل مرة وحدة من v2: نحافظ على ترتيب المستخدم، بس الفرق بيصير مباشرة بعد العمود المثبت وظاهر
+                const old = JSON.parse(localStorage.getItem('colLayout_v2'));
+                if (validColLayout(old)) {
+                    if (old.pinned !== 'diff') old.order = [old.pinned, 'diff', ...old.order.filter(k => k !== old.pinned && k !== 'diff')];
+                    old.hidden = (old.hidden || []).filter(k => k !== 'diff');
+                    try { localStorage.setItem(COL_LS_KEY, JSON.stringify(old)); } catch (e) {}
+                    return old;
+                }
             } catch (e) {}
             return JSON.parse(JSON.stringify(COL_DEFAULT));
         }
@@ -1683,18 +2662,36 @@
                 const cells = [...tr.children];
                 const anchor = cells.find(c => !c.dataset.col) || null;
                 order.forEach(k => { if (tagged[k]) tr.insertBefore(tagged[k], anchor); });
-                Object.values(tagged).forEach(c => { c.classList.remove('col-pinned'); c.classList.remove('col-hidden'); });
+                Object.values(tagged).forEach(c => { c.classList.remove('col-pinned', 'col-pinned2', 'col-hidden'); });
                 if (tagged[colLayout.pinned]) tagged[colLayout.pinned].classList.add('col-pinned');
+                if (pin2 && tagged[pin2]) tagged[pin2].classList.add('col-pinned2');
                 (colLayout.hidden || []).forEach(k => { if (tagged[k] && k !== colLayout.pinned) tagged[k].classList.add('col-hidden'); });
             };
+            // عمود الفرق بيضل ثابت كمان لما يكون مباشرة بعد العمود المثبت
+            const pin2 = (order[1] === 'diff' && !(colLayout.hidden || []).includes('diff')) ? 'diff' : null;
             const headRow = document.querySelector('#inventoryTable thead tr');
             if (headRow) applyRow(headRow);
             document.querySelectorAll('#tableBody tr[data-index]').forEach(applyRow);
+            updatePin2Offset();
+        }
+        // العمود الثابت التاني لازم يلزق على يسار الأول بالضبط — بنقيس عرض الأول ونحطه كإزاحة
+        function updatePin2Offset() {
+            const table = document.getElementById('inventoryTable');
+            const th = table && table.querySelector('thead th.col-pinned');
+            if (!th) return;
+            table.style.setProperty('--pin1-w', th.getBoundingClientRect().width + 'px');
+            if (!updatePin2Offset.observed && typeof ResizeObserver !== 'undefined') {
+                updatePin2Offset.observed = true;
+                new ResizeObserver(() => {
+                    const cur = table.querySelector('thead th.col-pinned');
+                    if (cur) table.style.setProperty('--pin1-w', cur.getBoundingClientRect().width + 'px');
+                }).observe(table);
+            }
         }
         // ═══════════ 📭 المواد اللي لسا ما اتعد إطلاقاً ═══════════
         // "لم تُعد" = الخانات الثمانية كلها فارغة تماماً (حتى صفر مقصود يُعتبر عدّ فعلي، فلا يظهر هون)
         function isItemUncounted(idx) {
-            for (let k = 1; k <= 8; k++) {
+            for (const k of ALL_KS) {
                 const el = document.getElementById(`input${k}-${idx}`);
                 if (el && String(el.value || '').trim() !== '') return false;
             }
@@ -1877,14 +2874,14 @@
             panel.dataset.type = type;
         }
         function groupFirstAvailable(index, type) {
-            const startN = type === 'pkg' ? 1 : 5;
+            const ks = type === 'pkg' ? PKG_KS : UNIT_KS;
             let target = null;
-            for (let k = startN; k < startN + 4; k++) {
+            for (const k of ks) {
                 const el = document.getElementById(`input${k}-${index}`);
                 if (el && !el.readOnly && !cellHasValue(el)) { target = el; break; }
             }
             if (!target) {
-                for (let k = startN; k < startN + 4; k++) {
+                for (const k of ks) {
                     const el = document.getElementById(`input${k}-${index}`);
                     if (el && !el.readOnly) { target = el; break; }
                 }
@@ -1936,7 +2933,7 @@
             if (!q) { results.innerHTML = ''; return; }
             const matches = inventoryData
                 .map((it, i) => ({ it, i }))
-                .filter(({ it }) => normalizeSearch(it.name).includes(q) || it.sku.toLowerCase().includes(q))
+                .filter(({ it }) => itemMatchesSearch(it, q))
                 .slice(0, 6);
             results.innerHTML = matches.length
                 ? matches.map(({ it, i }) => `<div class="scan-result-row"><span>${it.name} (${it.sku})</span><span class="scan-result-btns"><button onclick="confirmAssign(${i},'pkg')">📦 طرد</button><button onclick="confirmAssign(${i},'unit')">🔢 حبة</button></span></div>`).join('')
@@ -1969,7 +2966,7 @@
             if (!q) { results.innerHTML = ''; return; }
             const matches = inventoryData
                 .map((it, i) => ({ it, i }))
-                .filter(({ it }) => normalizeSearch(it.name).includes(q) || it.sku.toLowerCase().includes(q))
+                .filter(({ it }) => itemMatchesSearch(it, q))
                 .slice(0, 8);
             results.innerHTML = matches.length
                 ? matches.map(({ it, i }) => `<div class="bc-search-row" onclick="bcSelectItem(${i})"><span>${it.name}</span><span style="color:#90a4ae">${it.sku}</span></div>`).join('')
@@ -2126,6 +3123,19 @@
 
         // ═══════════ 🗂️ تبويب البطاقات — مرايا متزامنة مع محرك الجدول نفسه ═══════════
         let cardIdx = null;
+        // كبسة وحدة: تمسح البحث وتحط المؤشر فيه مباشرة (جاهز لصنف جديد)
+        function cardSearchClear() {
+            const ci = document.getElementById('cardSearchInput');
+            if (!ci) return;
+            ci.value = '';
+            ci.readOnly = false;
+            cardSearchLive();
+            const bar = document.getElementById('opBar');
+            if (bar) bar.classList.remove('show');
+            opBarTarget = null;
+            if (typeof restoreTempInputModes === 'function') restoreTempInputModes();
+            ci.focus();
+        }
         function cardSearchEnter(e) {
             if (e.key !== 'Enter') return;
             e.preventDefault();
@@ -2143,16 +3153,16 @@
             if (!q) { res.innerHTML = ''; return; }
             const matches = inventoryData
                 .map((it, i) => ({ it, i }))
-                .filter(({ it }) => normalizeSearch(it.name).includes(q) || it.sku.toLowerCase().includes(q))
+                .filter(({ it }) => itemMatchesSearch(it, q))
                 .slice(0, 8);
             res.innerHTML = matches.length
                 ? matches.map(({ it, i }) => `<div class="csr-row" onclick="openItemCard(${i})"><span>${it.name}</span><span class="csr-sku">${it.sku}</span></div>`).join('')
                 : '<div class="bc-empty">لا نتائج</div>';
         }
         // يبني صفاً من مرايا cinput لخلايا الجدول [from..to] لصنف idx — تُستخدم بالبطاقة المفردة وبالشبكة
-        function buildMirrorRow(row, idx, from, to) {
+        function buildMirrorRow(row, idx, ks) {
             row.innerHTML = '';
-            for (let k = from; k <= to; k++) {
+            for (const k of ks) {
                 const src = document.getElementById(`input${k}-${idx}`);
                 const mi = document.createElement('input');
                 mi.type = 'text'; mi.autocomplete = 'off';
@@ -2200,7 +3210,7 @@
             const frag = document.createDocumentFragment();
             const shown = [];
             inventoryData.forEach((item, i) => {
-                if (term && !normalizeSearch(item.name).includes(term) && !item.sku.toLowerCase().includes(term)) return;
+                if (term && !itemMatchesSearch(item, term)) return;
                 shown.push(i);
                 const card = document.createElement('div');
                 card.className = 'gcard';
@@ -2219,7 +3229,7 @@
             gv.appendChild(frag);
             shown.forEach(i => {
                 const holder = document.getElementById('gcardInputs-' + i);
-                if (holder) buildMirrorRow(holder, i, 1, 4);
+                if (holder) buildMirrorRow(holder, i, PKG_KS);
                 refreshCardResults(i);
             });
             gv.querySelectorAll('.gcard-head').forEach(h => {
@@ -2239,28 +3249,47 @@
             document.getElementById('itemCard').style.display = '';
             document.getElementById('icardName').textContent = item.name;
             document.getElementById('icardSku').textContent = item.sku;
-            document.getElementById('icardPkgInfo').textContent = '× ' + item.packageSize + ' ' + item.unit;
-            document.getElementById('icardUnitInfo').textContent = item.secondOp === '/' ? '÷ ' + item.secondVal : '× ' + item.secondVal;
+            // المعامل الفعلي بالصف (ممكن يختلف عن الافتراضي لجرد محفوظ قديم)، مش قيمة data.js
+            const curPkg = (document.getElementById(`package-${idx}`) || {}).value || item.packageSize;
+            const curOp = (document.getElementById(`secondOp-${idx}`) || {}).value || item.secondOp;
+            const curSec = (document.getElementById(`secondVal-${idx}`) || {}).value || item.secondVal;
+            document.getElementById('icardPkgInfo').textContent = '× ' + curPkg + ' ' + item.unit;
+            document.getElementById('icardUnitInfo').textContent = curOp === '/' ? '÷ ' + curSec : '× ' + curSec;
+            const gn = groupNames(idx);
+            const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+            setTxt('icardPkgTitle', 'ال' + gn.pkg.many); setTxt('icardUnitTitle', 'ال' + gn.unit.many);
+            setTxt('icardAddPkgBtn', '➕ ' + gn.pkg.one); setTxt('icardAddUnitBtn', '➕ ' + gn.unit.one);
             document.getElementById('icardUnit').textContent = item.unit;
             const pkgRow = document.getElementById('icardPkgRow');
             const unitRow = document.getElementById('icardUnitRow');
-            buildMirrorRow(pkgRow, idx, 1, 4);
-            buildMirrorRow(unitRow, idx, 5, 8);
+            buildMirrorRow(pkgRow, idx, PKG_KS);
+            buildMirrorRow(unitRow, idx, UNIT_KS);
+            buildMirrorRow(document.getElementById('icardCartonRow'), idx, [CARTON_K]);
+            const csz = document.getElementById('icardCartonSize');
+            if (csz) csz.value = cartonSizeOf(idx);
             refreshCardResults(idx);
             if (focusFirstEmpty) {
                 let target = null;
-                for (let k = 1; k <= 8; k++) {
+                for (const k of ROW_KS) {
                     const el = document.getElementById(`cinput${k}-${idx}`);
                     if (el && !el.readOnly && !el.value) { target = el; break; }
                 }
                 if (!target) { // كل الخلايا معبأة أو مقفلة: أول خلية غير مقفلة على الأقل
-                    for (let k = 1; k <= 8; k++) {
+                    for (const k of ROW_KS) {
                         const el = document.getElementById(`cinput${k}-${idx}`);
                         if (el && !el.readOnly) { target = el; break; }
                     }
                 }
                 if (target) openPadFor(target);
             }
+        }
+        function syncCardCartonSize(el) {
+            if (cardIdx === null || cardIdx === undefined) return;
+            const src = document.getElementById(`cartonsize-${cardIdx}`);
+            if (!src) return;
+            src.value = el.value;
+            calculateRow(cardIdx);
+            refreshCardResults(cardIdx);
         }
         function syncCardCell(k, idx) {
             const mi = document.getElementById(`cinput${k}-${idx}`);
@@ -2286,7 +3315,201 @@
             if (mi) { mi.readOnly = false; mi.classList.remove('cell-locked'); mi.focus(); }
             if (navigator.vibrate) navigator.vibrate(15);
         }
+        // ═══════════ ➕ إضافة سريعة بالبطاقة (طرد/حبة) + 🧮 تجميع الخانات ═══════════
+        // بتكتب بنفس خانات الجدول ومن خلال نفس محرك الحساب (onExprInput) — الحسبة نفسها ما بتتغير
+        // الإضافة: أول خانة فاضية بالمجموعة، وإذا تعبّوا بتنضاف للخانة الأخيرة بقوس: (2)+(5*4)
+        // الحبات: الخانات 5-7 (الخانة 8 بتضل للنقص زي ما هي)
+        const ADD_GROUPS = { pkg: { ks: PKG_KS, label: 'طرود', one: 'طرد' }, unit: { ks: ADD_UNIT_KS, label: 'حبات', one: 'حبة' } };
+        let addQtyGroup = null;
+        const addUndo = {};
+        function exprIsValid(v) {
+            v = String(v || '').trim();
+            if (!v || !/^[\d\s+\-*/().]+$/.test(v)) return false;
+            try { const r = Function('"use strict"; return (' + v + ')')(); return typeof r === 'number' && isFinite(r); } catch (e) { return false; }
+        }
+        function topLevelTerms(expr) {
+            const out = []; let depth = 0, cur = '';
+            for (const ch of expr) {
+                if (ch === '(') depth++;
+                if (ch === ')') depth--;
+                if (ch === '+' && depth === 0) { out.push(cur.trim()); cur = ''; continue; }
+                cur += ch;
+            }
+            out.push(cur.trim());
+            return out;
+        }
+        function wrapsWhole(t) {
+            if (t[0] !== '(' || t[t.length - 1] !== ')') return false;
+            let depth = 0;
+            for (let i = 0; i < t.length; i++) {
+                if (t[i] === '(') depth++;
+                if (t[i] === ')') depth--;
+                if (depth === 0 && i < t.length - 1) return false;
+            }
+            return true;
+        }
+        // "(2)+(5*4)" بتضل زي ما هي، وأي شي تاني بينحط بقوس
+        function asParenList(v) {
+            v = String(v).trim();
+            const terms = topLevelTerms(v);
+            return terms.every(t => t && wrapsWhole(t)) ? v : `(${v})`;
+        }
+        const srcCell = (idx, k) => document.getElementById(`input${k}-${idx}`);
+        function setCellLocked(el, locked) {
+            el.readOnly = locked;
+            el.classList.toggle('cell-locked', locked);
+            if (!locked) { el.style.background = ''; el.style.cursor = ''; }
+        }
+        function groupNames(idx) {
+            const it = inventoryData[idx] || {};
+            return {
+                pkg: { one: it.pkgName || 'طرد', many: it.pkgPlural || 'طرود' },
+                unit: { one: it.unitName || 'حبة', many: it.unitPlural || 'حبات' }
+            };
+        }
+        function multInfo(idx, group) {
+            const item = inventoryData[idx];
+            const gn = groupNames(idx);
+            const word = { PC: 'حبة', G: 'كيلو', ML: 'لتر', KG: 'كيلو' }[item.unit] || item.unit;
+            if (group === 'pkg') {
+                const ps = parseFloat((document.getElementById(`package-${idx}`) || {}).value) || item.packageSize || 1;
+                return { op: '*', val: ps, txt: `ال${gn.pkg.one} = ${ps.toLocaleString('en-US')} ${word}`, word };
+            }
+            if (getBatchFactor(idx)) return { op: '*', val: 1, txt: 'الحبة × 1', word };
+            const sop = (document.getElementById(`secondOp-${idx}`) || {}).value || item.secondOp;
+            const sv = parseFloat((document.getElementById(`secondVal-${idx}`) || {}).value) || item.secondVal || 1;
+            return { op: sop, val: sv, txt: item.unitName && sop === '*' ? `ال${gn.unit.one} = ${sv.toLocaleString('en-US')} ${word}` : `الحبة ${sop === '/' ? '÷' : '×'} ${sv.toLocaleString('en-US')}`, word };
+        }
+        function openAddQty(group) {
+            if (VIEW_ONLY || cardIdx === null || cardIdx === undefined || !ADD_GROUPS[group]) return;
+            addQtyGroup = group;
+            const item = inventoryData[cardIdx];
+            document.getElementById('addQtyTitle').textContent = `➕ إضافة ${groupNames(cardIdx)[group].many} — ${item.name}`;
+            document.getElementById('addQtyMult').textContent = multInfo(cardIdx, group).txt;
+            const inp = document.getElementById('addQtyInput');
+            inp.value = '';
+            updateAddQtyPreview();
+            document.getElementById('addQtyModal').classList.add('show');
+            setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+        }
+        function closeAddQty() { document.getElementById('addQtyModal').classList.remove('show'); addQtyGroup = null; }
+        function addQtyKey(ch) {
+            const inp = document.getElementById('addQtyInput');
+            if (ch === 'back') inp.value = inp.value.slice(0, -1);
+            else inp.value += ch;
+            updateAddQtyPreview();
+            try { inp.focus(); } catch (e) {}
+        }
+        function updateAddQtyPreview() {
+            const inp = document.getElementById('addQtyInput');
+            const clean = sanitizeExprValue(inp.value);
+            if (clean !== inp.value) inp.value = clean;
+            const pv = document.getElementById('addQtyPreview');
+            if (!clean.trim()) { pv.textContent = ''; pv.className = 'addqty-preview'; return; }
+            if (!exprIsValid(clean)) { pv.textContent = 'الصيغة مش كاملة'; pv.className = 'addqty-preview bad'; return; }
+            const n = evaluateExpression(clean), m = multInfo(cardIdx, addQtyGroup);
+            const fmtN = x => x.toLocaleString('en-US', { maximumFractionDigits: 3 });
+            const res = m.op === '/' ? n / m.val : n * m.val;
+            pv.innerHTML = `<div dir="rtl">= ${fmtN(n)} ${groupNames(cardIdx)[addQtyGroup].one}</div>` +
+                `<div class="pv-ltr" dir="ltr">${fmtN(n)} ${m.op === '/' ? '÷' : '×'} ${fmtN(m.val)} = ${fmtN(res)} ${m.word}</div>`;
+            pv.className = 'addqty-preview';
+        }
+        function confirmAddQty() {
+            if (VIEW_ONLY || !addQtyGroup) return;
+            const idx = cardIdx, grp = addQtyGroup, g = ADD_GROUPS[grp];
+            const v = sanitizeExprValue(document.getElementById('addQtyInput').value).trim();
+            if (!exprIsValid(v) || evaluateExpression(v) === 0) { showToast('اكتب كمية صحيحة (مثلاً 5 أو 5*4)', 'error'); return; }
+            let pos = 0;
+            while (pos < g.ks.length - 1 && String(srcCell(idx, g.ks[pos]).value).trim() !== '') pos++;
+            const k = g.ks[pos];
+            const el = srcCell(idx, k);
+            const prev = el.value, wasLocked = el.readOnly;
+            el.value = String(prev).trim() ? `${asParenList(prev)}+(${v})` : v;
+            onExprInput(el, idx);
+            setCellLocked(el, true);
+            (addUndo[idx] = addUndo[idx] || []).push({ k, prev, wasLocked });
+            closeAddQty();
+            refreshCardCells(idx);
+            showToast(`✅ انضاف (${v}) لل${groupNames(idx)[grp].many}`, 'success');
+        }
+        function undoLastAdd() {
+            const idx = cardIdx, st = addUndo[idx];
+            if (VIEW_ONLY || !st || !st.length) return;
+            const { k, prev, wasLocked } = st.pop();
+            const el = srcCell(idx, k);
+            el.value = prev;
+            onExprInput(el, idx);
+            setCellLocked(el, wasLocked && String(prev).trim() !== '');
+            refreshCardCells(idx);
+            showToast('↩️ رجعت آخر إضافة', 'success');
+        }
+        function refreshCardCells(idx) {
+            const card = document.getElementById('itemCard');
+            if (cardIdx === idx && card && card.style.display !== 'none') {
+                buildMirrorRow(document.getElementById('icardPkgRow'), idx, PKG_KS);
+                buildMirrorRow(document.getElementById('icardUnitRow'), idx, UNIT_KS);
+                buildMirrorRow(document.getElementById('icardCartonRow'), idx, [CARTON_K]);
+            }
+            refreshCardResults(idx);
+        }
+        function updateCardSums(idx) {
+            const fmtN = x => x.toLocaleString('en-US', { maximumFractionDigits: 3 });
+            const line = (ks, label) => {
+                const vals = [];
+                for (const k of ks) { const v = String(srcCell(idx, k).value).trim(); if (v) vals.push(v); }
+                if (!vals.length) return '';
+                const total = vals.reduce((t, v) => t + evaluateExpression(v), 0);
+                return `${vals.join('  +  ')}  =  ${fmtN(total)} ${label}`;
+            };
+            const ps = document.getElementById('icardPkgSum'), us = document.getElementById('icardUnitSum');
+            const gn = groupNames(idx);
+            if (ps) ps.textContent = line(PKG_KS, gn.pkg.one);
+            if (us) us.textContent = line(UNIT_KS, gn.unit.one);
+            const ub = document.getElementById('icardUndoBtn');
+            if (ub) ub.style.display = (addUndo[idx] && addUndo[idx].length) ? '' : 'none';
+        }
+        // 🧮 تجميع: الطرود كلها بأول خانة طرد، والحبات كلها بأول خانة حبة — كل قيمة بقوس، والناتج ما بيتغير
+        function mergePlan(idx, ks) {
+            const from = ks[0], to = ks[ks.length - 1];
+            const vals = [];
+            for (const k of ks) { const v = String(srcCell(idx, k).value).trim(); if (v) vals.push({ k, v }); }
+            if (!vals.length || (vals.length === 1 && vals[0].k === from)) return null;
+            return { from, to, ks, vals, expr: vals.map(x => asParenList(x.v)).join('+') };
+        }
+        function confirmMerge(idx) {
+            if (VIEW_ONLY) return;
+            const item = inventoryData[idx];
+            const plans = [mergePlan(idx, PKG_KS), mergePlan(idx, UNIT_KS)].filter(Boolean);
+            if (!plans.length) { showToast('ما في شي تجمعه بهالصنف', 'error'); return; }
+            if (plans.some(p => p.vals.some(x => !exprIsValid(x.v)))) { showToast('في خانة فيها صيغة مش كاملة — صلّحها أول', 'error'); return; }
+            const resEl = document.getElementById(`result-${idx}`);
+            const before = resEl ? resEl.textContent : '';
+            const msg = `تجميع خانات «${item.name}»؟\n\n` + plans.map(p => `${p.from === 1 ? '📦 الطرود' : '🔢 الحبات'} → الخانة الأولى:\n${p.expr}`).join('\n\n') + `\n\nالناتج بيضل ${before}`;
+            if (!confirm(msg)) return;
+            const snapshot = [];
+            for (const k of ALL_KS) { const el = srcCell(idx, k); snapshot.push({ k, v: el.value, l: el.readOnly }); }
+            plans.forEach(p => {
+                for (const k of p.ks) { const el = srcCell(idx, k); el.value = ''; setCellLocked(el, false); }
+                const first = srcCell(idx, p.from);
+                first.value = p.expr;
+                setCellLocked(first, true);
+            });
+            onExprInput(srcCell(idx, 1), idx);
+            // أمان: لو الناتج تغيّر لأي سبب، بنرجّع كل شي زي ما كان
+            if (resEl && resEl.textContent !== before) {
+                snapshot.forEach(x => { const el = srcCell(idx, x.k); el.value = x.v; setCellLocked(el, x.l); });
+                onExprInput(srcCell(idx, 1), idx);
+                showToast('ما زبط التجميع — رجعت الخانات زي ما كانت', 'error');
+                return;
+            }
+            delete addUndo[idx];
+            refreshCardCells(idx);
+            showToast('🧮 تجمّعت الخانات — الناتج ما تغيّر', 'success');
+        }
+        function confirmMergeCard() { if (cardIdx !== null && cardIdx !== undefined) confirmMerge(cardIdx); }
+
         function refreshCardResults(idx) {
+            if (idx === cardIdx) updateCardSums(idx);
             const resEl = document.getElementById(`result-${idx}`);
             const diffEl = document.getElementById(`diffValue-${idx}`);
             const totalTxt = resEl ? resEl.textContent : '0';
@@ -2300,6 +3523,21 @@
                 d.classList.remove('diff-pos', 'diff-neg');
                 d.textContent = v === null ? 'الفرق: —' : 'الفرق: ' + raw;
                 if (v !== null) d.classList.add(v > 0 ? 'diff-pos' : v < 0 ? 'diff-neg' : '');
+            }
+            const pd = document.getElementById('icardPrevDiff');
+            if (pd) {
+                const prevTotal = getPrevSnapshotTotalForCard(idx);
+                if (prevTotal === null) {
+                    pd.textContent = '';
+                    pd.className = 'icard-prev-diff';
+                } else {
+                    const curTotal = parseFloat(String(totalTxt).replace(/,/g, '')) || 0;
+                    const pdiff = curTotal - prevTotal;
+                    const fmt = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+                    const sign = pdiff > 0 ? '+' : '';
+                    pd.textContent = `الجرد السابق: ${fmt(prevTotal)} (${sign}${fmt(pdiff)})`;
+                    pd.className = 'icard-prev-diff ' + (pdiff > 0 ? 'prev-diff-pos' : pdiff < 0 ? 'prev-diff-neg' : 'prev-diff-zero');
+                }
             }
             // بطاقة الشبكة المقابلة (لو معروضة)
             const gr = document.getElementById('gridResult-' + idx);
@@ -2319,7 +3557,7 @@
             const now = Date.now();
             if (lastCardTapEl === el && now - lastCardTapT < 500 && el.readOnly) {
                 e.preventDefault();
-                const m = el.id.match(/^cinput(\d)-(\d+)$/);
+                const m = el.id.match(/^cinput(\d+)-(\d+)$/);
                 if (m) unlockCardCell(parseInt(m[1]), parseInt(m[2]));
                 lastCardTapEl = null;
                 return;
@@ -2381,7 +3619,7 @@
             // عند تفعيل اللوحة: inputmode="none" يمنع كيبورد الهاتف (أندرويد/آيفون) ويبقي مؤشر الكتابة
             const mode = numpadEnabled() ? 'none' : 'decimal';
             for (let i = 0; i < inventoryData.length; i++)
-                for (let n = 1; n <= 8; n++) {
+                for (const n of ALL_KS) {
                     const el = document.getElementById(`input${n}-${i}`);
                     if (el) el.setAttribute('inputmode', mode);
                 }
@@ -2514,6 +3752,8 @@
         document.addEventListener('DOMContentLoaded', setupOpBar);
 
         document.addEventListener('DOMContentLoaded', createTable);
+        // مزامنة تلقائية صامتة مع كل فتح/تحديث للصفحة — بتحدّث البيانات لو في أحدث، وبتحافظ على نشاط قاعدة بيانات Supabase (تتوقف تلقائياً بعد 7 أيام بدون أي حركة)
+        document.addEventListener('DOMContentLoaded', () => { setTimeout(() => syncWithCloud(true), 800); });
 
 // ═══ تبويب المشتريات ═══
 
@@ -2522,19 +3762,25 @@
         const inv = document.querySelector('.container');
         const shop = document.getElementById('shopTab');
         const cards = document.getElementById('cardsTab');
+        const history = document.getElementById('historyTab');
+        const transfer = document.getElementById('transferTab');
+        if (transfer) transfer.style.display = which === 'transfer' ? '' : 'none';
         if (inv) inv.style.display = which === 'inv' ? '' : 'none';
         if (shop) shop.style.display = which === 'shop' ? '' : 'none';
         if (cards) cards.style.display = which === 'cards' ? '' : 'none';
+        if (history) history.style.display = which === 'history' ? '' : 'none';
         const mi = document.getElementById('mtab-inv'), ms = document.getElementById('mtab-shop');
         if (mi) mi.classList.toggle('active', which === 'inv');
         if (ms) ms.classList.toggle('active', which === 'shop');
-        ['bn-cards', 'bn-inv', 'bn-shop'].forEach(id => {
+        ['bn-cards', 'bn-inv', 'bn-shop', 'bn-history', 'bn-transfer'].forEach(id => {
             const b = document.getElementById(id);
-            if (b) b.classList.toggle('active', id === 'bn-' + (which === 'inv' ? 'inv' : which === 'shop' ? 'shop' : 'cards'));
+            if (b) b.classList.toggle('active', id === 'bn-' + which);
         });
         try { localStorage.setItem((window.BRANCH_ID==='marj'?'activeTab_marj_v1':'activeTab_v1'), which); } catch (e) {}
         if (which === 'shop' && window.refreshShopTab) window.refreshShopTab();
         if (which === 'cards') { const ci = document.getElementById('cardSearchInput'); if (ci) setTimeout(() => { if (document.getElementById('itemCard').style.display === 'none') ci.focus(); }, 60); }
+        if (which === 'history') renderHistoryTab();
+        if (which === 'transfer' && window.renderTransferTab) window.renderTransferTab(true);
     }
     function navSearch() {
         const cardsVisible = document.getElementById('cardsTab') && document.getElementById('cardsTab').style.display !== 'none';
@@ -2546,17 +3792,19 @@
     function toggleMoreMenu() {
         const m = document.getElementById('moreMenu');
         if (m) m.classList.toggle('show');
+        const bm = document.getElementById('bn-more');
+        if (bm && m) bm.classList.toggle('open', m.classList.contains('show'));
     }
     document.addEventListener('click', e => {
         const m = document.getElementById('moreMenu');
-        if (m && m.classList.contains('show') && !m.contains(e.target) && !(e.target.closest && e.target.closest('#bn-more'))) m.classList.remove('show');
+        if (m && m.classList.contains('show') && !m.contains(e.target) && !(e.target.closest && e.target.closest('#bn-more'))) { m.classList.remove('show'); const bm = document.getElementById('bn-more'); if (bm) bm.classList.remove('open'); }
     });
 
     (function () {
         const LS_KEY = "kitchen_inv_v3";
         function loadPrefs() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; } }
         function savePrefs() {
-            try { localStorage.setItem(LS_KEY, JSON.stringify({ target: TARGET, perBatch, minLevels })); } catch (e) {}
+            try { localStorage.setItem(LS_KEY, JSON.stringify({ target: TARGET, perBatch, minLevels, platesPerDay: PLATES, perPlate })); } catch (e) {}
         }
 
         /* أصنافي فقط: sku، الاسم، وحدة فوديكس، كمية احتياطية من آخر تقرير */
@@ -2571,6 +3819,9 @@
         ];
 
         const OM_ALI_DEFAULTS = { "بندق": 270, "جوز هند": 225, "لوز": 160, "كاجو": 160 };
+        /* أم علي بالصحون: غرامات كل صحن (حسب مدير المطعم) × صحون اليوم × 30 يوم = استهلاك الشهر */
+        const OM_ALI_PER_PLATE = { "بندق": 5, "جوز هند": 10, "لوز": 8, "كاجو": 7 };
+        const MONTH_DAYS = 30;
         const OM_ALI_SKUS = { "sk-0062": "بندق", "sk-0063": "جوز هند", "sk-0064": "لوز", "sk-0065": "كاجو" };
 
         const DEFAULT_MINS = {
@@ -2594,6 +3845,9 @@
         const prefs = loadPrefs();
         let TARGET = prefs.target || 30;
         const perBatch = Object.assign({}, OM_ALI_DEFAULTS, prefs.perBatch || {});
+        let PLATES = prefs.platesPerDay || 12;
+        const perPlate = Object.assign({}, OM_ALI_PER_PLATE, prefs.perPlate || {});
+        const monthNeed = key => PLATES * MONTH_DAYS * (perPlate[key] ?? 0);
         const minLevels = Object.assign({}, DEFAULT_MINS, prefs.minLevels || {});
 
         const CATS = [
@@ -2671,7 +3925,7 @@
         }
 
         function render() {
-            document.getElementById("targetB").value = TARGET;
+            document.getElementById("targetB").value = PLATES;
             const groups = { nuts: [], veg: [], meat: [], dish: [], pack: [], other: [] };
             ITEMS.forEach(it => groups[categorize(it.name)].push(it));
 
@@ -2679,39 +3933,65 @@
             groups.nuts.forEach(it => {
                 const key = omKey(it);
                 if (!key) return;
-                const per = perBatch[key] ?? OM_ALI_DEFAULTS[key];
+                const per = perPlate[key] ?? 0;
                 const qty = Math.max(0, it.qty);
-                omRows.push({ ...it, key, per, batches: per > 0 ? Math.floor(qty / per) : 0, need: per > 0 ? Math.max(0, TARGET * per - qty) : 0 });
+                const month = monthNeed(key);
+                omRows.push({ ...it, key, per, month, days: per > 0 ? Math.floor(qty / (per * PLATES)) : Infinity, need: Math.max(0, month - qty) });
             });
-            const minB = omRows.length ? Math.min(...omRows.map(r => r.batches)) : 0;
-            const bott = omRows.find(r => r.batches === minB);
+            const minD = omRows.length ? Math.min(...omRows.map(r => r.days)) : 0;
+            const bott = omRows.find(r => r.days === minD);
 
             const toBuy = omRows.filter(r => r.need > 0).sort((a, b) => b.need - a.need);
             const ul = document.getElementById("omShopList");
             const foot = document.getElementById("omShopFoot");
+            // كم يوم بتكفي أم علي: حسب الصنف الأقل (العائق) — صحون اليوم × غرامات الصحن
+            const dEl = document.getElementById("omDays");
+            if (dEl) {
+                if (!omRows.length || minD === Infinity) { dEl.innerHTML = ""; }
+                else {
+                    const plates = Math.min(...omRows.filter(r => r.per > 0).map(r => Math.floor(Math.max(0, r.qty) / r.per)));
+                    const dc = minD <= 0 ? "d-buy" : minD < 7 ? "d-warn" : "d-ok";
+                    dEl.className = "om-days " + dc;
+                    dEl.innerHTML = `🍮 أم علي بتكفي <b>${fmt(minD)}</b> يوم <small>(${fmt(plates)} صحن على ${fmt(PLATES)} صحن باليوم — حسب ${bott.name}، الأقل)</small>`;
+                }
+            }
             if (!omRows.length) { ul.innerHTML = `<div class="allok">ما لقيت مكسرات أم علي في البيانات</div>`; foot.textContent = ""; }
             else if (toBuy.length === 0) {
-                ul.innerHTML = `<div class="allok">✓ ما تحتاج تشتري شيء — كل المكسرات تغطي ${fmt(TARGET)} خلطة</div>`;
-                foot.textContent = `تقدر تعمل ${fmt(minB)} خلطة بالمخزون الحالي`;
+                ul.innerHTML = `<div class="allok">✓ ما تحتاج تشتري شيء — المخزون بيغطي شهر (${fmt(PLATES)} صحن باليوم)</div>`;
+                foot.textContent = `المخزون الحالي بيكفي ${fmt(minD)} يوم`;
             } else {
-                ul.innerHTML = toBuy.map(r => `<li><b>${r.name}<span class="have">عندك ${fmt(Math.max(0, r.qty))} جم${kgTxt(Math.max(0, r.qty))} — يكفي ${fmt(r.batches)} خلطة</span></b><span class="qb">+ ${fmt(Math.ceil(r.need))} جم</span></li>`).join("");
-                foot.textContent = `المخزون الحالي يكفي ${fmt(minB)} خلطة بس — العائق: ${bott.name}`;
+                ul.innerHTML = toBuy.map(r => `<li><b>${r.name}<span class="have">الشهر بدو ${fmt(r.month)} جم${kgTxt(r.month)} · عندك ${fmt(Math.max(0, r.qty))} جم — بيكفي ${fmt(r.days)} يوم</span></b><span class="qb">+ ${fmt(Math.ceil(r.need))} جم</span></li>`).join("");
+                foot.textContent = `شراء شهر = ${fmt(PLATES)} صحن × ${MONTH_DAYS} يوم = ${fmt(PLATES * MONTH_DAYS)} صحن ناقص اللي عندك · المخزون بيكفي ${fmt(minD)} يوم بس — العائق: ${bott.name}`;
             }
 
-            const others = [];
+            renderOmCalc();
+
+            // ─── أول مربع: كل صنف تحت الحد الأدنى (مع مكسرات أم علي اللي ما بتغطي الشهر)، مقسوم حسب التصنيف ───
+            const below = [];
+            omRows.forEach(r => {
+                if (r.need > 0) below.push({ ...r, cat: "nuts", urgency: r.need, plan: { qtyTxt: `+ ${fmt(Math.ceil(r.need))} جم`, sub: `أم علي: الشهر بدو ${fmt(r.month)} جم — بيكفي ${fmt(r.days)} يوم` } });
+            });
             ITEMS.forEach(it => {
                 if (omKey(it)) return;
                 const min = minLevels[itemKey(it)] ?? 0;
-                if (min > 0 && it.qty < min) others.push({ ...it, min, urgency: min - it.qty, plan: buyPlan(it, min) });
+                if (min > 0 && it.qty < min) below.push({ ...it, min, cat: categorize(it.name), urgency: min - it.qty, plan: buyPlan(it, min) });
             });
-            others.sort((a, b) => b.urgency - a.urgency);
-            document.getElementById("otherShopList").innerHTML = others.length === 0
+            const CAT_LABELS = [["nuts", "🥜 مكسرات"], ["veg", "🥕 خضروات"], ["meat", "🥩 لحوم"], ["dish", "🍽️ أطباق وصحون"], ["pack", "📦 تعبئة وبلاستيك"], ["other", "🧺 أخرى"]];
+            const nc = document.getElementById("needCount");
+            if (nc) nc.textContent = below.length ? below.length + " صنف" : "";
+            document.getElementById("otherShopList").innerHTML = below.length === 0
                 ? `<div class="allok">✓ لا يوجد — كل الأصناف فوق حدها الأدنى</div>`
-                : others.map(r => `<li><b>${r.name}<span class="have">عندك ${fmt(r.qty)} ${r.unit} · الحد ${fmt(r.min)}${r.qty < 0 ? ' · رصيد سالب — جرد!' : ''}</span><span class="have">${r.plan.sub}</span></b><span class="qb">${r.plan.qtyTxt}</span></li>`).join("");
+                : CAT_LABELS.map(([cid, lbl]) => {
+                    const arr = below.filter(r => r.cat === cid).sort((a, b) => b.urgency - a.urgency);
+                    if (!arr.length) return "";
+                    return `<div class="need-cat"><div class="cat-head">${lbl}<span class="c">${arr.length}</span></div><ul>` +
+                        arr.map(r => `<li><b>${r.name}<span class="have">عندك ${fmt(r.qty)} ${r.unit}${r.min ? ` · الحد ${fmt(r.min)}` : ""}${r.qty < 0 ? ' · رصيد سالب — جرد!' : ''}</span><span class="have">${r.plan.sub}</span></b><span class="qb">${r.plan.qtyTxt}</span></li>`).join("") +
+                        `</ul></div>`;
+                }).join("");
 
             const needOf = it => {
                 const k = omKey(it);
-                if (k) { const per = perBatch[k] ?? 0; return per > 0 ? Math.max(0, TARGET * per - Math.max(0, it.qty)) : 0; }
+                if (k) return Math.max(0, monthNeed(k) - Math.max(0, it.qty));
                 const min = minLevels[itemKey(it)] ?? 0;
                 return min > 0 ? Math.max(0, min - it.qty) : (it.qty < 0 ? 1 : 0);
             };
@@ -2726,24 +4006,25 @@
             document.getElementById("nutsList").innerHTML = groups.nuts.map(it => {
                 const key = omKey(it);
                 if (!key) return simpleRow(it);
-                const per = perBatch[key] ?? OM_ALI_DEFAULTS[key];
+                const per = perPlate[key] ?? 0;
                 const qty = Math.max(0, it.qty);
-                const batches = per > 0 ? Math.floor(qty / per) : 0;
-                const need = per > 0 ? Math.max(0, TARGET * per - qty) : 0;
+                const month = monthNeed(key);
+                const days = per > 0 ? Math.floor(qty / (per * PLATES)) : Infinity;
+                const need = Math.max(0, month - qty);
                 let cls = "ok", label = "تمام ✓";
-                if (batches <= 0) { cls = "buy"; label = "اشترِ فورًا"; }
-                else if (batches < TARGET) { cls = "warn"; label = "قرّب يخلص"; }
-                const pct = Math.min(100, (batches / (TARGET * 1.5)) * 100);
+                if (days <= 0) { cls = "buy"; label = "اشترِ فورًا"; }
+                else if (days < MONTH_DAYS) { cls = "warn"; label = "قرّب يخلص"; }
+                const pct = Math.min(100, (days / (MONTH_DAYS * 1.5)) * 100);
                 const isBn = bott && key === bott.key;
                 const line = need > 0
-                    ? `<div class="buyline">🛒 اشترِ ${fmt(Math.ceil(need))} جم لتغطية ${fmt(TARGET)} خلطة</div>`
-                    : `<div class="okline">✓ يكفي هدفك (${fmt(TARGET)} خلطة)</div>`;
-                return `<div class="item ${isBn ? 'bottleneck' : ''}">${isBn ? '<span class="crown">العائق الأساسي</span>' : ''}<div class="row1"><div><div class="iname">${it.name}</div><div class="iqty">متوفر <b>${fmt(qty)}</b> جم${kgTxt(qty)}${it.qty < 0 ? ' — رصيد سالب!' : ''}</div></div><span class="badge b-${cls}">${label}</span></div><div class="calc-row"><label for="pb_${key}">لكل خلطة:</label><input type="number" id="pb_${key}" data-key="${key}" value="${per}" min="0" step="5"><span>جم <span class="lock-hint">🔒 نقرتين للتعديل</span></span><span class="batches"><b>${fmt(batches)}</b><small>خلطة</small></span></div><div class="gauge g-${cls}"><i style="width:${pct}%"></i></div>${line}</div>`;
+                    ? `<div class="buyline">🛒 اشترِ ${fmt(Math.ceil(need))} جم — الشهر بدو ${fmt(month)} جم${kgTxt(month)}</div>`
+                    : `<div class="okline">✓ بيغطي الشهر (${fmt(month)} جم)</div>`;
+                return `<div class="item ${isBn ? 'bottleneck' : ''}">${isBn ? '<span class="crown">العائق الأساسي</span>' : ''}<div class="row1"><div><div class="iname">${it.name}</div><div class="iqty">متوفر <b>${fmt(qty)}</b> جم${kgTxt(qty)}${it.qty < 0 ? ' — رصيد سالب!' : ''}</div></div><span class="badge b-${cls}">${label}</span></div><div class="calc-row"><label for="pb_${key}">لكل صحن:</label><input type="number" id="pb_${key}" data-key="${key}" value="${per}" min="0" step="1"><span>جم <span class="lock-hint">🔒 نقرتين للتعديل</span></span><span class="batches"><b>${days === Infinity ? '—' : fmt(days)}</b><small>يوم</small></span></div><div class="gauge g-${cls}"><i style="width:${pct}%"></i></div>${line}</div>`;
             }).join("");
 
             document.querySelectorAll('#nutsList input[data-key]').forEach(inp => {
                 makeLockable(inp);
-                inp.addEventListener("change", e => { perBatch[e.target.dataset.key] = Math.max(0, parseFloat(e.target.value) || 0); savePrefs(); render(); });
+                inp.addEventListener("change", e => { perPlate[e.target.dataset.key] = Math.max(0, parseFloat(e.target.value) || 0); savePrefs(); render(); });
             });
 
             fill("veg", sortByNeed(groups.veg));
@@ -2759,6 +4040,37 @@
             const nw = document.getElementById("negWarn");
             if (negs.length) { nw.classList.remove("hidden"); document.getElementById("negTxt").textContent = negs.map(n => `${n.name} (${fmt(n.qty)})`).join("، "); }
             else nw.classList.add("hidden");
+        }
+
+        /* حاسبة أم علي: الكمية الحالية + اللي رح تشتريه هلق (بالكيلو) = كم يوم بتكفي، حسب الصنف الأقل */
+        const OM_CALC_KEYS = ["كاجو", "بندق", "لوز", "جوز هند"];
+        const omBuyKg = {};
+        const omHave = key => { const it = ITEMS.find(x => omKey(x) === key); return it ? Math.max(0, it.qty) : 0; };
+        function renderOmCalc() {
+            const note = document.getElementById("omNote");
+            if (!note) return;
+            const total = OM_CALC_KEYS.reduce((s, k) => s + (perPlate[k] ?? 0), 0);
+            note.innerHTML = `📝 كل صحن أم علي بيستهلك: ${OM_CALC_KEYS.map(k => `${k} <b>${fmt(perPlate[k] ?? 0)}</b> غ`).join(" · ")} — المجموع <b>${fmt(total)}</b> غ مكسرات للصحن`;
+            document.getElementById("omCalcRows").innerHTML = `<div class="oc-row oc-head"><span>الصنف</span><span>عندك</span><span>رح تشتري (كغ)</span><span>بيكفي</span></div>` +
+                OM_CALC_KEYS.map((k, i) => `<div class="oc-row"><span class="oc-name">${k}</span><span>${fmt(omHave(k))} غ</span><span><input type="number" inputmode="decimal" id="omBuy_${i}" data-k="${k}" min="0" step="0.25" placeholder="0" value="${omBuyKg[k] || ""}"></span><span id="omCalcD_${i}">—</span></div>`).join("");
+            document.querySelectorAll("#omCalcRows input[data-k]").forEach(inp => inp.addEventListener("input", e => { omBuyKg[e.target.dataset.k] = Math.max(0, parseFloat(e.target.value) || 0); updateOmCalc(); }));
+            updateOmCalc();
+        }
+        function updateOmCalc() {
+            const rows = OM_CALC_KEYS.map((k, i) => {
+                const per = perPlate[k] ?? 0, tot = omHave(k) + (omBuyKg[k] || 0) * 1000;
+                const plates = per > 0 ? Math.floor(tot / per) : Infinity;
+                const days = per > 0 ? Math.floor(plates / PLATES) : Infinity;
+                const el = document.getElementById("omCalcD_" + i);
+                if (el) el.innerHTML = days === Infinity ? "—" : `<b>${fmt(days)}</b> يوم<small>${fmt(tot)} غ</small>`;
+                return { k, plates, days };
+            }).filter(r => r.days !== Infinity);
+            const res = document.getElementById("omCalcResult");
+            if (!rows.length) { res.innerHTML = ""; return; }
+            const min = rows.reduce((a, b) => b.days < a.days ? b : a);
+            const bought = OM_CALC_KEYS.some(k => omBuyKg[k] > 0);
+            res.className = "oc-result " + (min.days <= 0 ? "d-buy" : min.days < 7 ? "d-warn" : "d-ok");
+            res.innerHTML = `🍮 ${bought ? "بعد الشراء" : "بدون شراء"} أم علي بتكفي <b>${fmt(min.days)}</b> يوم <small>${fmt(min.plates)} صحن على ${fmt(PLATES)} باليوم — حسب ${min.k}، الأقل</small>`;
         }
 
         function simpleRow(it) {
@@ -2786,7 +4098,7 @@
         }
 
         document.getElementById("targetB").addEventListener("change", e => {
-            TARGET = Math.max(1, parseInt(e.target.value) || 30);
+            PLATES = Math.max(1, parseFloat(e.target.value) || 12);
             savePrefs(); render();
         });
 
@@ -2797,3 +4109,40 @@
         try { if (localStorage.getItem((window.BRANCH_ID==='marj'?'activeTab_marj_v1':'activeTab_v1')) === 'shop') switchMainTab('shop'); } catch (e) {}
     })();
     
+    /* تنقل الفروع + لينك تقرير مستويات المخزون بفوديكس (مفلتر على الفرع إذا معروف) */
+    (function () {
+        const FOODICS_LEVELS = {
+            gardens: 'https://console.foodics.com/reports/inventory-levels?filter%5Bbranches%5D%5B0%5D=9c0a203d-abfc-4294-b187-ca87f6a6f109',
+            central: 'https://console.foodics.com/reports/inventory-levels?filter%5Bbranches%5D%5B0%5D=9c0a203d-ae38-47af-b92d-e82b529db298'
+        };
+        const b = window.BRANCH_ID || 'gardens';
+        document.querySelectorAll('#branchNav a[data-branch]').forEach(a => {
+            if (a.dataset.branch === b) a.classList.add('current');
+            else a.addEventListener('click', e => { e.preventDefault(); confirmBranchNav(a); });
+        });
+        const l = document.getElementById('foodicsLevelsLink');
+        if (l && FOODICS_LEVELS[b]) l.href = FOODICS_LEVELS[b];
+    })();
+
+
+// ─── خانات البحث: أول ما تنكبس بيتظلل النص كامل، عشان تكتب بحث جديد على طول أو تصحّح من الصفر ───
+(function () {
+    const isSearchBox = el => el && el.tagName === 'INPUT' && el.type !== 'file' && /^(search|\w+Search)Input$/.test(el.id || '');
+    let justFocused = null;
+    document.addEventListener('focusin', e => {
+        const el = e.target;
+        if (!isSearchBox(el) || el.readOnly) return;
+        justFocused = el;
+        try { el.select(); } catch (err) {}
+        setTimeout(() => { try { if (document.activeElement === el) el.setSelectionRange(0, el.value.length); } catch (err) {} }, 0);
+    });
+    // الماوس/اللمس بعد التركيز مباشرة بيلغي التظليل — نمنعه مرة وحدة
+    document.addEventListener('mouseup', e => {
+        if (justFocused && e.target === justFocused) { e.preventDefault(); }
+        justFocused = null;
+    }, true);
+    document.addEventListener('touchend', () => {
+        const el = justFocused; justFocused = null;
+        if (el) setTimeout(() => { try { if (document.activeElement === el) el.setSelectionRange(0, el.value.length); } catch (err) {} }, 30);
+    }, true);
+})();
