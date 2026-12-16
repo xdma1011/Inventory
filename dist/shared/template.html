@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الجرد - الجاردنز</title>
+    <link rel="stylesheet" href="../shared/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../shared/supabase-client.js"></script>
+<!-- بيانات الفرع -->
+</head>
+
+<body>
+    <!-- التبويبات الرئيسية -->
+    <div class="main-tabs">
+        <button class="mtab active" id="mtab-inv" onclick="switchMainTab('inv')">📋 الجرد</button>
+        <button class="mtab" id="mtab-shop" onclick="switchMainTab('shop')">🛒 المشتريات</button>
+    </div>
+
+    
+  
+  
+
+    <div class="container">
+        <!-- تنقل: الرئيسية + باقي الفروع -->
+        <nav class="branch-nav" id="branchNav">
+            <a href="../index.html">🏠 الرئيسية</a>
+            <a href="../gardens/index.html" data-branch="gardens">🌿 الجاردنز</a>
+            <a href="../marj/index.html" data-branch="marj">🏙️ مرج الحمام</a>
+            <a href="../central/index.html" data-branch="central">🏬 المركزي</a>
+        </nav>
+        <!-- HEADER -->
+        <div class="header">
+            <div class="header-left">
+                <h1 id="brandTitle">📦 نظام الجرد التفاعلي — الجاردنز</h1>
+                <div id="buildStamp" class="build-stamp"></div>
+            </div>
+            <div class="header-badge" id="brandBadge">🏪 Gardens</div>
+            <button type="button" class="view-only-badge" onclick="confirmUnlockEdit()">🔒 عرض فقط — اضغط لفتح التعديل</button>
+        </div>
+
+        <!-- UPLOAD -->
+        <div class="upload-section">
+            <span>📤 بيانات النظام:</span>
+            <input type="file" id="systemFile" multiple onchange="uploadSystemData()"
+                accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
+            <button class="btn btn-info" onclick="uploadSystemData()">🔄 تحميل</button>
+            <button class="btn btn-warning" onclick="togglePasteBox()">📋 لصق</button>
+            <button class="btn btn-danger" onclick="clearSystemData()">❌ مسح</button>
+        </div>
+        <div class="foodics-row"><a class="btn btn-foodics" id="foodicsLevelsLink" href="https://console.foodics.com/reports/inventory-levels" target="_blank" rel="noopener">🔗 افتح مستويات المخزون بفوديكس (لتنزيل الملف)</a></div>
+        <div class="paste-sys" id="pasteSysBox" style="display:none">
+            <textarea id="pasteSysArea" placeholder="افتح ملف CSV بأي تطبيق نصوص، انسخ محتواه كاملاً والصقه هنا&#10;Name,SKU,Barcode,Storage Unit,Quantity&#10;بندق,sk-0062,,G,600"></textarea>
+            <button class="btn btn-info" onclick="pasteSystemData()">✔ اقرأ الملصوق</button>
+            <button class="btn btn-success" onclick="pasteSystemData(true)">➕ أضف للموجود (دمج)</button>
+        </div>
+
+        <!-- CONTROLS -->
+        <div class="controls">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="🔍 بحث عن مادة أو SKU...">
+                <button type="button" class="mic-btn" id="micBtn" onclick="startVoiceSearch()" title="بحث صوتي">🎤</button>
+            </div>
+            <button class="btn btn-tools" id="toolsToggle" onclick="toggleTools()">⚙️ الأدوات</button>
+            <div class="diffphoto-row">
+                <button class="btn btn-diffphoto" type="button" onclick="exportDiffPhoto('download')">🖼️ تنزيل صورة الفروقات</button>
+                <button class="btn btn-diffphoto" type="button" id="diffShareBtn" style="display:none" onclick="exportDiffPhoto('share')">📤 مشاركة الفروق</button>
+                <button class="btn btn-diffwa" type="button" onclick="sendDiffWhatsApp()">💬 إرسال الفروق للسوبر فايزر (واتساب)</button>
+                <button class="btn btn-diffwa btn-negwa" type="button" onclick="sendNegativesWhatsApp()">⚠️ إرسال السوالب للسوبر فايزر (واتساب)</button>
+                <button class="btn btn-diffwa btn-oddwa" type="button" onclick="openOddModal()">🚩 أرقام غير منطقية</button>
+            </div>
+        </div>
+
+        <!-- TOOLS PANEL (قابلة للطي — الأزرار كلها هنا) -->
+        <div class="tools-panel" id="toolsPanel">
+            <div class="tools-search-wrap">
+                <input type="text" id="toolsSearchInput" placeholder="🔍 بحث عن كبسة... (مثلاً: مزامنة)" oninput="filterToolsButtons()" autocomplete="off">
+            </div>
+            <div class="controls tools-controls">
+                <button class="btn btn-sort" onclick="sortByVariance()">⬆⬇ ترتيب حسب الفرق</button>
+                <button class="btn btn-reset-sort" onclick="resetSort()">↩ إعادة الترتيب الأصلي</button>
+                <button class="btn btn-success" onclick="exportToText()">📄 نص</button>
+                <button class="btn btn-primary" onclick="exportToExcel()">📊 Excel</button>
+                <button class="btn btn-warning" onclick="copyAllToClipboard()">📋 نسخ</button>
+                <button class="btn btn-info" onclick="saveData()">💾 حفظ</button>
+                <button class="btn btn-transfer" onclick="copyLocalStorage()">📤 نسخ للنقل</button>
+                <button class="btn btn-transfer2" onclick="openLsModal()">📥 استيراد</button>
+                <button class="btn btn-warning" onclick="confirmForcePull()">⬇️ استرجاع آخر نسخة من السحابة</button>
+                <button class="btn btn-info" onclick="openColModal()">🧱 الأعمدة</button>
+                <button class="btn btn-transfer2" onclick="exportLsFile()">💾 تصدير ملف</button>
+                <button class="btn btn-transfer2" onclick="importLsFile()">📂 استيراد ملف</button>
+                <input type="file" id="lsFileInput" accept=".txt,.json,text/plain,application/json,application/octet-stream" style="display:none" onchange="handleLsFile(this)">
+                <button class="btn btn-danger" onclick="confirmClearAll()">🗑️ مسح</button>
+                <button class="btn btn-numpad" id="numpadToggle" onclick="toggleNumpad()">🔢 لوحة الأرقام</button>
+                <button class="btn btn-info" onclick="openScanner('search')">📷 مسح للبحث</button>
+                <button class="btn btn-success" onclick="openScanner('add')">➕ مسح وإضافة</button>
+                <button class="btn btn-info" onclick="openBarcodeManager()">🔗 إدارة الباركودات</button>
+                <button class="btn btn-primary" id="syncBtn" data-search="مزامنة سحابة تحديث sync" onclick="confirmSync()">🔄 Sync</button>
+                <button class="btn btn-dark" data-search="قفل lock" onclick="lockEditAgain()">🔒 قفل التعديل</button>
+                <button class="btn btn-newinv" onclick="confirmNewInventory()">🆕 جرد جديد</button>
+            </div>
+            <div class="csv-bar" id="csvBar"><!-- يُملأ ديناميكياً من countSheets --></div>
+        </div>
+
+        <!-- SORT BANNER -->
+        <div class="sort-mode-banner" id="sortBanner">⚠️ الجدول مرتب حسب أكبر فرق — اضغط "إعادة الترتيب الأصلي" للرجوع
+        </div>
+
+        <!-- TABLE -->
+        <div class="table-container">
+            <table id="inventoryTable">
+                <thead>
+                    <tr>
+                        <th data-col="result" style="width:100px">الناتج</th>
+                        <th data-col="batch" class="th-batch" style="width:96px">باتش /1000</th>
+                        <th data-col="diff" style="width:90px">الفرق</th>
+                        <th data-col="min" class="th-min" style="width:72px">الحد الأدنى</th>
+                        <th data-col="name" style="width:170px">اسم المادة</th>
+                        <th data-col="pkg" style="width:58px">الطرد</th>
+                        <th style="width:62px">1</th>
+                        <th style="width:62px">2</th>
+                        <th style="width:62px">3</th>
+                        <th style="width:62px">4</th>
+                        <th style="width:62px">5</th>
+                        <th class="gap-head" style="width:44px">فاصل</th>
+                        <th class="section-divider-head" style="width:62px">6</th>
+                        <th class="section-divider-head" style="width:62px">7</th>
+                        <th class="section-divider-head" style="width:62px">8</th>
+                        <th class="section-divider-head" style="width:62px">9</th>
+                        <th class="section-divider-head" style="width:62px">10 (-)</th>
+                        <th class="section-divider-head" style="width:90px">÷/× المعامل</th>
+                        <th class="section-divider-head" style="width:110px">SKU</th>
+                        <th class="section-divider-head" style="width:60px">وحدة</th>
+                        <th class="th-carton" style="width:130px">📫 كرتونة</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- SUMMARY -->
+        <div class="summary-group">
+            <!-- Matrix group -->
+            <div class="summary-pair">
+                <div class="pair-label">MATRIX</div>
+                <div class="summary-card matrix-total">
+                    <div class="s-label">🥤 مجموع الماتركس (جرد)</div>
+                    <div class="s-value" id="matrixTotal">0</div>
+                </div>
+                <div class="summary-card matrix-diff">
+                    <div class="s-label">📊 فرق الماتركس</div>
+                    <div class="s-value" id="matrixDiff">0</div>
+                </div>
+                <div class="summary-card matrix-boxes">
+                    <div class="s-label">📦 مجموع الصناديق (أول 4)</div>
+                    <div class="s-value" id="matrixBoxes">0</div>
+                </div>
+                <button class="matrix-photo-btn" onclick="exportMatrixPhoto()">📸 صورة فرق الماتركس</button>
+            </div>
+            <button class="summary-collapse-btn" id="summaryCollapseBtn" onclick="toggleSummaryCollapse()">📊 إخفاء الملخص</button>
+            <!-- Water group (مخفي: المياه صارت ضمن الماتركس) -->
+            <div class="summary-pair" id="waterGroup">
+                <div class="pair-label">WATER</div>
+                <div class="summary-card water-total">
+                    <div class="s-label">💧 مجموع المياه (جرد)</div>
+                    <div class="s-value" id="waterTotal">0</div>
+                </div>
+                <div class="summary-card water-diff">
+                    <div class="s-label">📊 فرق المياه</div>
+                    <div class="s-value" id="waterDiff">0</div>
+                </div>
+                <div class="summary-card water-total">
+                    <div class="s-label">📦 صناديق المياه (أول 4)</div>
+                    <div class="s-value" id="waterBoxes">0</div>
+                </div>
+            </div>
+            <!-- معلومات الحالة (مصغّرة) -->
+            <div class="mini-status">
+                <span>📊 <b id="itemCount">0</b> مادة</span>
+                <span>💻 <b id="systemStatus">غير متصل</b></span>
+                <span>💾 <b id="lastSave">لم يتم الحفظ</b></span>
+                <span>🔄 <b id="autoSaveStatus">تلقائي مفعل</b></span>
+            </div>
+        </div>
+
+        <div class="grand-total" id="grandTotal" style="display:none">📊 المجموع الكلي للجرد: 0</div>
+        <div class="system-total" id="systemTotal" style="display:none">💻 المجموع الكلي من النظام: 0</div>
+        <div class="diff-summary" id="diffSummary" style="display:none">
+            <span>⚠️ الفرق الكلي: <span id="totalDiff">0</span></span>
+            <span>📈 مواد فيها فرق: <span id="itemsWithDiff">0</span></span>
+            <span>✅ مواد متطابقة: <span id="itemsMatched">0</span></span>
+        </div>
+
+    </div>
+
+    <!-- ═══════════ تبويب المشتريات ═══════════ -->
+    <div id="shopTab" style="display:none">
+        <div class="shop-header">
+            <div class="head">
+                <div>
+                    <h1>🍲 مشتريات المطبخ</h1>
+                    <p>أشتري ولا لأ؟ · حسب آخر ملف نظام</p>
+                </div>
+                <span class="src-pill" id="shopSrcPill">📡 من تبويب الجرد</span>
+            </div>
+        </div>
+        <div class="wrap">
+            <div class="buybox need">
+                <div class="bb-head"><h2>🚨 لازم تشتري — تحت الحد الأدنى</h2><span class="lbl" id="needCount"></span></div>
+                <div id="otherShopList"></div>
+                <div class="bb-foot">كل صنف نزل عن حده الأدنى بيظهر هون تلقائيًا، مقسوم حسب التصنيف · حدّد «الحد الأدنى» من بطاقة الصنف تحت</div>
+            </div>
+            <div class="buybox om">
+                <div class="bb-head">
+                    <h2>🛒 مشتريات أم علي</h2>
+                    <span class="lbl">بيع اليوم:</span>
+                    <input type="number" id="targetB" value="12" min="1" step="1">
+                    <span class="lbl">صحن · شراء شهر</span>
+                </div>
+                <div class="om-days" id="omDays"></div>
+                <ul id="omShopList"></ul>
+                <div class="bb-foot" id="omShopFoot"></div>
+            </div>
+            <div class="om-calc">
+                <h3>🧮 حاسبة أم علي — عندك + رح تشتري</h3>
+                <div class="oc-note" id="omNote"></div>
+                <div id="omCalcRows"></div>
+                <div class="oc-result" id="omCalcResult"></div>
+            </div>
+            <div class="file-note" id="shopFileNote"></div>
+            <nav class="chips" id="chips"></nav>
+            <section id="sec-nuts"><div class="sec-title"><span class="em">🥜</span><h2>المكسرات</h2><span class="count" id="cnt-nuts"></span></div><div id="nutsList"></div></section>
+            <section id="sec-veg"><div class="sec-title"><span class="em">🥕</span><h2>الخضروات</h2><span class="count" id="cnt-veg"></span></div><div id="vegList"></div></section>
+            <section id="sec-meat"><div class="sec-title"><span class="em">🥩</span><h2>اللحوم</h2><span class="count" id="cnt-meat"></span></div><div id="meatList"></div></section>
+            <section id="sec-dish"><div class="sec-title"><span class="em">🍽️</span><h2>الأطباق والصحون</h2><span class="count" id="cnt-dish"></span></div><div id="dishList"></div></section>
+            <section id="sec-pack"><div class="sec-title"><span class="em">📦</span><h2>مواد التعبئة والبلاستيك</h2><span class="count" id="cnt-pack"></span></div><div id="packList"></div></section>
+            <section id="sec-other" class="hidden"><div class="sec-title"><span class="em">🧺</span><h2>أصناف أخرى</h2><span class="count" id="cnt-other"></span></div><div id="otherList"></div></section>
+            <div class="warn hidden" id="negWarn">
+                <b>⚠️ تنبيه جرد:</b> <span id="negTxt"></span><br>
+                الرصيد السالب معناه إن المبيعات المسجلة في فوديكس أكثر من المخزون المُدخل — محتاج جرد فعلي وتسوية.
+            </div>
+            <div class="shop-footer">الأصناف والكميات تُقرأ تلقائيًا من ملف النظام المرفوع في تبويب «📋 الجرد»<br>إعداداتك (صحون اليوم، غرامات الصحن، الحدود الدنيا) محفوظة على جهازك · الكيلو يتحول جرامات تلقائيًا</div>
+        </div>
+    </div>
+
+    <!-- TRANSFER MODAL -->
+    <div class="modal-overlay" id="lsModal" onclick="if(event.target===this)closeLsModal()">
+        <div class="modal-box" style="max-width:500px;text-align:right">
+            <h3 style="color:#1565c0;margin-bottom:8px">📥 استيراد بيانات من متصفح آخر</h3>
+            <p style="color:#607d8b;font-size:12px;margin-bottom:12px">الصق هنا النص الذي نسخته من المتصفح الآخر عبر زر
+                "نسخ للنقل"</p>
+            <textarea id="lsPasteInput"
+                style="width:100%;height:140px;padding:10px;border:1.5px solid #90caf9;border-radius:8px;font-family:monospace;font-size:11px;resize:vertical;direction:ltr"
+                placeholder='{"data":{...},"timestamp":"..."}'></textarea>
+            <div class="btn-group" style="margin-top:12px">
+                <button class="btn btn-primary" onclick="closeLsModal()">إلغاء</button>
+                <button class="btn btn-success" onclick="pasteLocalStorage()">✅ استيراد</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTE MODAL -->
+    <div class="modal-overlay" id="noteModal" onclick="if(event.target===this)closeNoteModal()">
+        <div class="modal-box note-modal-box">
+            <div class="note-modal-header">
+                <span class="note-icon-lg">📌</span>
+                <div>
+                    <h3 id="noteTitle" style="color:#1a237e;font-size:16px;margin:0"></h3>
+                    <span id="noteSku"
+                        style="font-size:11px;color:#90a4ae;background:#eceff1;padding:2px 8px;border-radius:3px;display:inline-block;margin-top:4px"></span>
+                </div>
+            </div>
+            <div class="note-body" id="noteBody"></div>
+            <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px"
+                onclick="closeNoteModal()">✓ إغلاق</button>
+        </div>
+    </div>
+
+    <!-- PASSWORD MODAL -->
+    <div class="modal-overlay" id="passwordModal">
+        <div class="modal-box">
+            <h3 id="pwTitle">🔐 تأكيد مسح البيانات</h3>
+            <p id="pwMsg">هذا الإجراء لا يمكن التراجع عنه!</p>
+            <input type="password" id="passwordInput" placeholder="كلمة المرور" maxlength="10">
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="closePasswordModal()">إلغاء</button>
+                <button class="btn btn-danger" onclick="verifyPassword()">تأكيد</button>
+            </div>
+        </div>
+    </div>
+    <!-- الشريحة العائمة: اسم الصنف الذي تُدخل فيه الآن -->
+    <div class="active-chip" id="activeChip"></div>
+
+    <!-- NUMPAD (ترتيب لوحة مفاتيح الكمبيوتر) -->
+    <div class="op-bar" id="opBar">
+        <div class="op-item" id="opItemName"></div>
+        <div class="op-live">
+            <span class="op-expr" id="opExpr"></span>
+            <span class="op-res" id="opRes"></span>
+        </div>
+        <div class="op-diff empty" id="opDiff"></div>
+        <button type="button" data-op="goUnit" class="op-nav op-unit">🔢<br>حبة</button>
+        <button type="button" data-op="7">7</button>
+        <button type="button" data-op="8">8</button>
+        <button type="button" data-op="9">9</button>
+        <button type="button" data-op="/" class="op-sym">/</button>
+        <button type="button" data-op="⌫" class="op-del">⌫</button>
+        <button type="button" data-op="goPkg" class="op-nav op-pkg">📦<br>طرد</button>
+        <button type="button" data-op="4">4</button>
+        <button type="button" data-op="5">5</button>
+        <button type="button" data-op="6">6</button>
+        <button type="button" data-op="*" class="op-sym">×</button>
+        <button type="button" data-op="search" class="op-search">🔍</button>
+        <button type="button" data-op="1">1</button>
+        <button type="button" data-op="2">2</button>
+        <button type="button" data-op="3">3</button>
+        <button type="button" data-op="-" class="op-sym op-big">－</button>
+        <button type="button" data-op="(" class="op-sym">(</button>
+        <button type="button" data-op="0">0</button>
+        <button type="button" data-op="00">00</button>
+        <button type="button" data-op=".">.</button>
+        <button type="button" data-op="+" class="op-sym op-big">＋</button>
+        <button type="button" data-op=")" class="op-sym">)</button>
+        <button type="button" data-op="done" class="op-done">✔ تم</button>
+    </div>
+
+    <!-- زر عائم يفتح لوحة الأرقام للخانة النشطة -->
+    <button type="button" class="pad-fab" id="padFab" title="افتح لوحة الأرقام">🔢</button>
+
+    <!-- إعدادات الأعمدة -->
+    <div class="modal-overlay" id="colModal" onclick="if(event.target===this)closeColModal()">
+        <div class="modal-box" style="max-width:380px;text-align:right">
+            <h3 style="margin-bottom:4px">🧱 ترتيب الأعمدة</h3>
+            <p style="font-size:12px;color:#666;margin-bottom:10px">📌 يحدد العمود المثبت (يصير الأول ويبقى ظاهراً أثناء التمرير) — والأسهم لترتيب الباقي</p>
+            <div id="colList"></div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+                <button class="btn btn-info" style="flex:1" onclick="applyColsAndClose()">✔ تطبيق</button>
+                <button class="btn btn-warning" onclick="resetColLayout()">↺ الافتراضي</button>
+                <button class="btn btn-danger" onclick="closeColModal()">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ماسح الباركود -->
+    <div class="modal-overlay" id="scanModal">
+        <div class="modal-box scan-box">
+            <div class="scan-header">
+                <h3 id="scanTitle">📷 مسح الباركود</h3>
+                <button class="scan-close" onclick="closeScanner()">✕</button>
+            </div>
+            <video id="scanVideo" playsinline muted></video>
+            <div class="scan-status" id="scanStatus">جاري تشغيل الكاميرا...</div>
+
+            <div class="scan-match-panel" id="scanMatchPanel" style="display:none">
+                <div class="scan-match-name" id="scanMatchName"></div>
+                <div class="scan-match-type" id="scanMatchType"></div>
+                <div class="scan-count-row">
+                    <label>الكمية:</label>
+                    <input type="number" id="scanCount" value="1" min="0" step="1">
+                </div>
+                <div class="scan-actions">
+                    <button class="btn btn-info" onclick="scanJumpToItem()">🔍 بحث</button>
+                    <button class="btn btn-success" onclick="scanAddCount()">➕ إضافة</button>
+                </div>
+            </div>
+
+            <div class="scan-nomatch-panel" id="scanNoMatchPanel" style="display:none">
+                <div class="scan-nomatch-title">لم يُتعرّف على الكود: <b id="scanNoMatchCode"></b></div>
+                <input type="text" id="scanAssignSearch" placeholder="ابحث عن الصنف لربط هذا الباركود به..." oninput="scanAssignSearchInput()">
+                <div id="scanAssignResults"></div>
+            </div>
+
+            <div class="scan-manual-box" id="scanManualBox" style="display:none">
+                <input type="text" id="scanManualInput" placeholder="الكاميرا غير متاحة — أدخل الكود يدوياً" onkeydown="if(event.key==='Enter') manualScanSubmit()">
+                <button class="btn btn-info" onclick="manualScanSubmit()">تحقق</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- إدارة الباركودات (تخزين مستقل تماماً عن قائمة المواد) -->
+    <div class="modal-overlay" id="bcModal">
+        <div class="modal-box bc-box">
+            <div class="scan-header">
+                <h3>🔗 إدارة الباركودات</h3>
+                <button class="scan-close" onclick="closeBarcodeManager()">✕</button>
+            </div>
+            <p class="bc-hint">تُحفظ هذه الربطات في تخزين منفصل تماماً عن قائمة المواد — تقدر تضيف أو تعدّل أو تصدّر/تستورد بدون المساس بالـdata.js</p>
+
+            <div class="bc-add-section" id="bcAddSection">
+                <input type="text" id="bcSearchInput" placeholder="🔍 ابحث عن الصنف بالاسم أو الكود..." oninput="bcSearchInput()">
+                <div id="bcSearchResults"></div>
+            </div>
+            <div class="bc-selected" id="bcSelected" style="display:none">
+                <span id="bcSelectedName"></span>
+                <button class="bc-change-btn" onclick="bcClearSelection()">تغيير الصنف ✕</button>
+            </div>
+            <div class="bc-form-row" id="bcFormRow" style="display:none">
+                <input type="text" id="bcCodeInput" placeholder="امسح الباركود أو اكتبه هنا" onkeydown="if(event.key==='Enter') bcSaveMapping()">
+                <select id="bcTypeSelect">
+                    <option value="pkg">📦 طرد</option>
+                    <option value="unit">🔢 حبة</option>
+                </select>
+                <button class="btn btn-success" onclick="bcSaveMapping()">💾 حفظ</button>
+            </div>
+
+            <hr>
+            <div class="bc-list-header">
+                <span>الباركودات المحفوظة (<b id="bcCount">0</b>)</span>
+                <span class="bc-list-actions">
+                    <button class="btn btn-info" onclick="bcExport()">💾 تصدير</button>
+                    <button class="btn btn-info" onclick="document.getElementById('bcImportFile').click()">📂 استيراد</button>
+                    <input type="file" id="bcImportFile" style="display:none" accept=".txt,.json,application/json,text/plain" onchange="bcImportFile(this)">
+                </span>
+            </div>
+            <div id="bcList"></div>
+        </div>
+    </div>
+
+
+    <!-- ═══════════ تبويب البطاقات ═══════════ -->
+    <div class="cards-tab" id="cardsTab" style="display:none">
+        <div class="card-search-wrap">
+            <input type="text" id="cardSearchInput" placeholder="🔍 ابحث عن الصنف..." oninput="cardSearchLive()" onkeydown="cardSearchEnter(event)">
+            <button type="button" class="mic-btn" onclick="startVoiceSearch()" title="بحث صوتي">🎤</button>
+            <button type="button" class="card-clear-btn" id="cardClearBtn" onclick="cardSearchClear()" title="امسح البحث وابدأ من جديد">✖</button>
+            <button type="button" class="grid-toggle-btn" id="cardViewToggle" onclick="toggleCardViewMode()">🔲 عرض شبكي</button>
+        </div>
+        <div id="cardSearchResults"></div>
+        <div id="itemCard" style="display:none">
+            <div class="icard-name" id="icardName"></div>
+            <div class="icard-sku" id="icardSku"></div>
+            <div class="icard-grouplabel">📦 <span id="icardPkgTitle">الطرود</span> <span id="icardPkgInfo"></span><button type="button" class="icard-add-btn" id="icardAddPkgBtn" onclick="openAddQty('pkg')">➕ طرد</button></div>
+            <div class="icard-row" id="icardPkgRow"></div>
+            <div class="icard-sumline" id="icardPkgSum"></div>
+            <div class="icard-grouplabel">🔢 <span id="icardUnitTitle">الحبات</span> <span id="icardUnitInfo"></span><button type="button" class="icard-add-btn" id="icardAddUnitBtn" onclick="openAddQty('unit')">➕ حبة</button></div>
+            <div class="icard-row" id="icardUnitRow"></div>
+            <div class="icard-sumline" id="icardUnitSum"></div>
+            <div class="icard-grouplabel icard-carton-label">📫 <span>الكرتونة — مربع لحاله</span> <span class="icard-carton-size">× <input type="number" inputmode="decimal" id="icardCartonSize" min="0" step="any" oninput="syncCardCartonSize(this)" title="حجم الكرتونة (بنفس وحدة الطرد)"></span></div>
+            <div class="icard-row icard-row-carton" id="icardCartonRow"></div>
+            <div class="icard-actions">
+                <button type="button" id="icardUndoBtn" style="display:none" onclick="undoLastAdd()">↩️ تراجع عن آخر إضافة</button>
+                <button type="button" onclick="confirmMergeCard()">🧮 تجميع</button>
+            </div>
+            <div class="icard-results">
+                <div class="icard-total">الناتج: <b id="icardTotal">0</b> <span id="icardUnit"></span></div>
+                <div class="icard-diff" id="icardDiff">—</div>
+                <div class="icard-prev-diff" id="icardPrevDiff"></div>
+            </div>
+        </div>
+        <div class="grid-view" id="gridView" style="display:none"></div>
+        <!-- نافذة الإضافة السريعة (طرد/حبة) -->
+        <div class="addqty-overlay" id="addQtyModal" onclick="if(event.target===this) closeAddQty()">
+            <div class="addqty-box">
+                <div class="addqty-title" id="addQtyTitle"></div>
+                <div class="addqty-mult" id="addQtyMult"></div>
+                <input type="text" id="addQtyInput" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="مثلاً 5 أو 5*4"
+                    oninput="updateAddQtyPreview()" onkeydown="if(event.key==='Enter') confirmAddQty()">
+                <div class="addqty-ops">
+                    <button type="button" onclick="addQtyKey('+')">+</button>
+                    <button type="button" onclick="addQtyKey('*')">×</button>
+                    <button type="button" onclick="addQtyKey('-')">−</button>
+                    <button type="button" onclick="addQtyKey('(')">(</button>
+                    <button type="button" onclick="addQtyKey(')')">)</button>
+                    <button type="button" onclick="addQtyKey('back')">⌫</button>
+                </div>
+                <div class="addqty-preview" id="addQtyPreview"></div>
+                <div class="addqty-btns">
+                    <button type="button" onclick="closeAddQty()">إلغاء</button>
+                    <button type="button" class="primary" onclick="confirmAddQty()">➕ أضف</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════ تبويب نقل الصحون والتعبئة (الجاردنز) ═══════════ -->
+    <div id="transferTab" class="trf-wrap" style="display:none">
+        <div class="trf-title">🚚 تحويل الصحون والتعبئة</div>
+        <div class="trf-panel trf-note" id="trfNote"></div>
+        <div class="trf-panel trf-rule" id="trfRule"></div>
+        <div id="trfItems"></div>
+        <button class="trf-dl" id="trfDl" disabled onclick="downloadTransferCsv()">📥 تنزيل ملف التحويل لفوديكس</button>
+    </div>
+
+    <!-- ═══════════ تبويب الجرودات السابقة ═══════════ -->
+    <div id="historyTab" class="history-tab-wrap" style="display:none">
+        <div class="search-box" style="margin-bottom:12px">
+            <input type="text" id="historySearchInput" placeholder="🔍 بحث عن مادة أو SKU..." oninput="renderHistoryTab()">
+        </div>
+        <div id="historyPeriodBar" class="history-period-bar" style="display:none">
+            <label>من <select id="historyFromSelect" onchange="renderHistoryTab()"></select></label>
+            <label>إلى <select id="historyToSelect" onchange="renderHistoryTab()"></select></label>
+        </div>
+        <button class="btn btn-success" style="margin-bottom:12px" onclick="exportHistoryCSV()">📥 تصدير فرق الفترة</button>
+        <div id="historyEmpty" style="display:none;text-align:center;color:#888;padding:40px 10px">
+            ما في جرودات محفوظة بعد — اضغط «🆕 جرد جديد» من لوحة الأدوات بعد ما تخلّص أول جرد، وبينحفظ تلقائياً بالأرشيف (آخر 90 يوم).
+        </div>
+        <div id="historyTableWrap" style="overflow-x:auto"></div>
+    </div>
+
+    <!-- ═══════════ الشريط السفلي ═══════════ -->
+    <nav class="bottom-nav" id="bottomNav">
+        <button onclick="navSearch()" id="bn-search"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.6-4.6"/></svg></i><b class="bn-lbl">بحث</b></button>
+        <button onclick="switchMainTab('cards')" id="bn-cards"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="13" height="13.5" rx="2.5"/><path d="M8 3.5h9.5A3 3 0 0 1 20.5 6.5V16"/></svg></i><b class="bn-lbl">بطاقات</b></button>
+        <button onclick="switchMainTab('inv')" id="bn-inv"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="16" rx="2.5"/><path d="M9 3.5h6v2.5H9z"/><path d="M8.5 11h7M8.5 15h4.5"/></svg></i><b class="bn-lbl">الجرد</b></button>
+        <button onclick="switchMainTab('shop')" id="bn-shop"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3.5h2.6l2.3 11a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.5-1.2l1.6-6.6H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg></i><b class="bn-lbl">المشتريات</b></button>
+        <button onclick="switchMainTab('transfer')" id="bn-transfer" style="display:none"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h11v9h-11z"/><path d="M14.5 10.5h3.2l2.8 2.8v3.2h-6"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></i><b class="bn-lbl">نقل الصحون</b></button>
+        <button onclick="toggleMoreMenu()" id="bn-more"><i class="bn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6" class="f"/><circle cx="12" cy="12" r="1.6" class="f"/><circle cx="18.5" cy="12" r="1.6" class="f"/></svg></i><b class="bn-lbl">المزيد</b></button>
+    </nav>
+
+    <!-- قائمة المزيد -->
+    <div class="more-menu" id="moreMenu">
+        <button onclick="toggleMoreMenu(); toggleTools()">🔧 لوحة الأدوات</button>
+        <button onclick="toggleMoreMenu(); openColModal()">🧱 الأعمدة</button>
+        <button onclick="toggleMoreMenu(); openUncountedModal()">📭 اللي لسا ما اتعد</button>
+        <button onclick="toggleMoreMenu(); openOddModal()">🚩 أرقام غير منطقية</button>
+        <button onclick="toggleMoreMenu(); openBarcodeManager()">🔗 الباركودات</button>
+        <button onclick="toggleMoreMenu(); switchMainTab('history')">📈 الجرودات السابقة</button>
+        <button onclick="toggleMoreMenu(); exportLsFile()">💾 تصدير نسخة احتياطية</button>
+        <button onclick="toggleMoreMenu(); importLsFile()">📂 استيراد نسخة</button>
+        <button onclick="toggleDarkMode()" id="darkModeBtn">🌙 الوضع الليلي</button>
+    </div>
+
+    <!-- 🚩 الأرقام غير المنطقية -->
+    <div class="modal-overlay" id="oddModal" onclick="if(event.target===this)closeOddModal()">
+        <div class="modal-box odd-box" style="max-width:440px;text-align:right">
+            <h3 style="margin-bottom:4px" id="oddTitle">🚩 أرقام غير منطقية</h3>
+            <p style="font-size:12px;color:#666;margin-bottom:8px">مقارنة الجرد بالنظام — اضغط على أي صنف لتروح عليه. القائمة بتنضاف لآخر رسالة الفروق للسوبر فايزر.</p>
+            <details class="odd-cfg">
+                <summary>⚙️ من قديش الفرق بيعتبر غير منطقي؟</summary>
+                <div class="odd-hint">أي صنف فرقه (جرد − نظام) أكبر من هالحد، بالزايد أو بالناقص:</div>
+                <label>غرام / مل: <input type="number" inputmode="decimal" id="odd_absG" min="0" oninput="onOddCfgChange()"> <span class="odd-hint">10000 = 10 كيلو</span></label>
+                <label>حبة: <input type="number" inputmode="decimal" id="odd_absPC" min="0" oninput="onOddCfgChange()"></label>
+                <label>باتش: <input type="number" inputmode="decimal" id="odd_absB" min="0" oninput="onOddCfgChange()"></label>
+                <label class="odd-chk"><input type="checkbox" id="odd_zero" onchange="onOddCfgChange()"> ضمّن الأصناف اللي ما انعدت</label>
+                <button type="button" class="btn btn-transfer2" style="margin-top:6px" onclick="resetOddCfg()">↩ رجّع الاقتراح الافتراضي</button>
+            </details>
+            <div id="oddList" style="max-height:55vh;overflow-y:auto"></div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+                <button class="btn btn-danger" style="flex:1;justify-content:center" onclick="closeOddModal()">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- المواد التي لم تُعد إطلاقاً -->
+    <div class="modal-overlay" id="uncountedModal" onclick="if(event.target===this)closeUncountedModal()">
+        <div class="modal-box" style="max-width:380px;text-align:right">
+            <h3 style="margin-bottom:4px" id="uncountedTitle">📭 لسا ما اتعد</h3>
+            <p style="font-size:12px;color:#666;margin-bottom:10px">اضغط على أي صنف لتنتقل إليه مباشرة بالجدول</p>
+            <div id="uncountedList" style="max-height:60vh;overflow-y:auto"></div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+                <button class="btn btn-danger" style="flex:1" onclick="closeUncountedModal()">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    
+
+  <script src="../shared/wa-send.js"></script>
+  <script src="../shared/app.js"></script>
+  <script src="../shared/transfer-tab.js"></script>
+  <script src="../shared/version-stamp.js"></script>
+</body>
+
+</html>
