@@ -44,18 +44,20 @@
 
     .cards {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 22px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        max-width: 720px;
+        margin: 0 auto;
     }
 
     .card {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 14px;
+        gap: 8px;
         background: #f8f9fa;
-        border-radius: 18px;
-        padding: 40px 20px;
+        border-radius: 16px;
+        padding: 22px 14px;
         text-decoration: none;
         box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
         border-top: 4px solid var(--accent);
@@ -68,12 +70,13 @@
     }
 
     .card .icon {
-        font-size: 46px;
+        font-size: 34px;
         line-height: 1;
     }
 
     .card h2 {
-        font-size: 20px;
+        font-size: 17px;
+        text-align: center;
         font-weight: 900;
         color: #212121;
     }
@@ -92,7 +95,13 @@
     .card-platetx{ --accent: #6d4c41; }
 
     @media (max-width: 760px) {
-        .cards { grid-template-columns: 1fr; }
+        body { padding: 16px 12px; }
+        .home-header { margin-bottom: 24px; }
+        .cards { gap: 10px; }
+        .card { padding: 16px 8px; gap: 6px; border-radius: 14px; }
+        .card .icon { font-size: 28px; }
+        .card h2 { font-size: 14.5px; }
+        .card p { font-size: 11px; }
         .home-header h1 { font-size: 24px; }
     }
 </style>
@@ -110,6 +119,12 @@
             <div class="icon">🌿</div>
             <h2>فرع الجاردنز</h2>
             <p>جرد ومتابعة مخزون فرع الجاردنز</p>
+        </a>
+
+        <a class="card card-platetx" href="transfer/index.html">
+            <div class="icon">🚚</div>
+            <h2>تحويل الصحون والتعبئة</h2>
+            <p>ملف تحويل جاهز لفوديكس يغطي النقص بالكرتونة والربطة</p>
         </a>
 
         <a class="card card-marj" href="marj/index.html">
@@ -134,12 +149,6 @@
             <div class="icon">🛒</div>
             <h2>المشتريات</h2>
             <p>متابعة الحدود الدنيا والموردين لكل الفروع</p>
-        </a>
-
-        <a class="card card-platetx" href="transfer/index.html">
-            <div class="icon">🚚</div>
-            <h2>تحويل الصحون والتعبئة</h2>
-            <p>ملف تحويل جاهز لفوديكس يغطي النقص بالكرتونة والربطة</p>
         </a>
     </div>
 </div>

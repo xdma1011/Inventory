@@ -125,7 +125,10 @@ function lockEditAgain() {
         const ALL_KS = NAV_KS;
         const INPUT_NAMES = ALL_KS.map(k => 'input' + k);
         // حجم الكرتونة: من ملاحظة الصنف (كرتون = N) وإلا نفس حجم الطرد — بنفس وحدة الطرد، وقابل للتعديل بالجدول/البطاقة
+        // حجم محفوظ من البطاقة/الجدول (itemExtras.carton) بيغلب الافتراضي، وبيضل بعد جرد جديد وبينزامن مع السحابة
         function cartonDefaultSize(item) {
+            const saved = savedCartonSize(item);
+            if (saved) return saved;
             const m = String((item && item.note) || '').match(/كرتون\S*\s*=\s*([\d.]+)/);
             return m ? parseFloat(m[1]) : (parseFloat(item && item.packageSize) || 1);
         }
@@ -216,7 +219,7 @@ function lockEditAgain() {
 </td>
 <td class="section-divider"><span class="sku-display">${item.sku}</span>${badge}</td>
 <td class="section-divider"><span style="font-weight:700;color:#90a4ae">${item.unit}</span></td>
-<td class="carton-td"><div class="carton-cell"><input type="text" inputmode="decimal" autocomplete="off" id="input11-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0" title="عدد الكراتين"><span class="carton-x">×</span><input type="number" inputmode="decimal" class="carton-size" id="cartonsize-${index}" value="${cartonDefaultSize(item)}" min="0" step="any" oninput="calculateRow(${index})" title="حجم الكرتونة (بنفس وحدة الطرد)"></div></td>`;
+<td class="carton-td"><div class="carton-cell"><input type="text" inputmode="decimal" autocomplete="off" id="input11-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0" title="عدد الكراتين"><span class="carton-x">×</span><input type="number" inputmode="decimal" class="carton-size" id="cartonsize-${index}" value="${cartonDefaultSize(item)}" min="0" step="any" oninput="onCartonSizeInput(${index})" title="حجم الكرتونة (بنفس وحدة الطرد)"></div></td>`;
                 tbody.appendChild(row);
             });
             originalRows = Array.from(tbody.children);
@@ -885,7 +888,7 @@ function lockEditAgain() {
                     const csEl = document.getElementById(`cartonsize-${i}`);
                     // حجم كرتونة قديم تصلّح بـ data.js (oldCartonSizes): بيتبدّل بس إذا خانة الكرتونة فاضية
                     const oldCarton = item.oldCartonSizes && item.oldCartonSizes.includes(parseFloat(entry.cartonSize)) && !String(entry.input11 || '').trim();
-                    if (csEl) csEl.value = (entry.cartonSize !== undefined && entry.cartonSize !== '' && !oldCarton) ? entry.cartonSize : cartonDefaultSize(item);
+                    if (csEl) csEl.value = savedCartonSize(item) || ((entry.cartonSize !== undefined && entry.cartonSize !== '' && !oldCarton) ? entry.cartonSize : cartonDefaultSize(item));
                     if (entry.minVal !== undefined) {
                         minValues[i] = parseFloat(entry.minVal) || 0;
                         const mel = document.getElementById(`min-${i}`);
@@ -3470,7 +3473,7 @@ function lockEditAgain() {
             const src = document.getElementById(`cartonsize-${cardIdx}`);
             if (!src) return;
             src.value = el.value;
-            calculateRow(cardIdx);
+            onCartonSizeInput(cardIdx);
             refreshCardResults(cardIdx);
         }
         function syncCardCell(k, idx) {
@@ -3780,6 +3783,7 @@ function lockEditAgain() {
                 const t = Number(e.t) || 0, r = { t };
                 if (Array.isArray(e.tares)) { r.tares = cleanTares(e.tares); r.tt = Number(e.tt) || t; }
                 if (typeof e.comment === 'string') { r.comment = e.comment; r.ct = Number(e.ct) || t; }
+                if (isFinite(e.carton) && Number(e.carton) > 0) { r.carton = Number(e.carton); r.cct = Number(e.cct) || t; }
                 out[k] = r;
             });
             return out;
@@ -3805,11 +3809,34 @@ function lockEditAgain() {
             const e = Object.assign({}, old, change, { t });
             if ('tares' in change) e.tt = t;
             if ('comment' in change) e.ct = t;
+            if ('carton' in change) e.cct = t;
             itemExtras[keyForItem(item)] = e;
             const ok = saveExtras();
             updateCommentBtn(idx);
             scheduleExtrasSync();
             return ok;
+        }
+        // 📫 حجم الكرتونة: إعداد دايم للصنف (زي الأوزان)، مش خاص بالجرد الحالي
+        function savedCartonSize(item) {
+            let e = null;
+            try { e = lookupByItem(itemExtras, item); } catch (err) { return 0; } // قبل ما تنقرى الإضافات
+            const v = e ? Number(e.carton) : NaN;
+            return (isFinite(v) && v > 0) ? v : 0;
+        }
+        function onCartonSizeInput(idx) {
+            calculateRow(idx);
+            if (VIEW_ONLY) return;
+            const el = document.getElementById(`cartonsize-${idx}`);
+            const v = el ? parseFloat(el.value) : NaN;
+            if (isFinite(v) && v > 0 && v !== savedCartonSize(inventoryData[idx])) editExtras(idx, { carton: v });
+        }
+        function applySavedCartonSizes() {
+            inventoryData.forEach((item, i) => {
+                const v = savedCartonSize(item), el = document.getElementById(`cartonsize-${i}`);
+                if (v && el && parseFloat(el.value) !== v && document.activeElement !== el) { el.value = v; calculateRow(i); }
+            });
+            const csz = document.getElementById('icardCartonSize');
+            if (csz && cardIdx !== null && document.activeElement !== csz) csz.value = cartonSizeOf(cardIdx);
         }
         function commentOf(idx) { const e = lookupByItem(itemExtras, inventoryData[idx]); return e && e.comment ? e.comment.trim() : ''; }
         // قائمة محفوظة (حتى لو فاضية) بتغلب الأوزان الجاهزة بـ data.js
@@ -3886,6 +3913,7 @@ function lockEditAgain() {
                 const c = cloud[k], l = itemExtras[k] || { t: 0 }, m = Object.assign({}, l);
                 if (c.tares && (!l.tares || c.tt > l.tt)) { m.tares = c.tares; m.tt = c.tt; }
                 if (c.comment !== undefined && (l.comment === undefined || c.ct > l.ct)) { m.comment = c.comment; m.ct = c.ct; }
+                if (c.carton && (!l.carton || c.cct > l.cct)) { m.carton = c.carton; m.cct = c.cct; }
                 m.t = Math.max(l.t, c.t);
                 if (!itemExtras[k] || !sameContent(l, m)) { itemExtras[k] = m; changed = true; }
             });
@@ -3893,6 +3921,7 @@ function lockEditAgain() {
         }
         function refreshExtrasUI() {
             inventoryData.forEach((_, i) => updateCommentBtn(i));
+            applySavedCartonSizes();
             if (cardIdx !== null) renderCardExtras(cardIdx);
         }
         // البطاقة المفتوحة بترجع تقرأ من الجدول (بعد سحب من السحابة، أو جرد جديد، أو تعديل من الجدول)
