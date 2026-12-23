@@ -133,7 +133,8 @@
             const btn = document.getElementById('updateBtn');
             btn.disabled = true;
             btn.textContent = '⏳ لحظة';
-            try { await (VIEW_ONLY ? pullForViewer(true) : syncWithCloud(false, false, true)); if (VIEW_ONLY) pushSup(); else refreshSupBox(); }
+            try { if (FORCE_VIEW_PARAM) await followOwner(true); else announceBranch(); // السوبر فايزر: على الفرع الحالي فوراً. وعندك: هالفرع بيصير الحالي
+                await (VIEW_ONLY ? pullForViewer(true) : syncWithCloud(false, false, true)); if (VIEW_ONLY) pushSup(); else refreshSupBox(); }
             finally { btn.disabled = false; btn.textContent = '🔄 تحديث'; renderCountStatus(); }
         }
 

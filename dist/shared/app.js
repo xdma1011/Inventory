@@ -31,13 +31,13 @@ const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
     const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'waTextInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
     function lockNode(node) {
         if (!(node instanceof Element)) return;
-        if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id) && !node.matches('.sup-in')) {
+        if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id) && !node.matches('.sup-in, .sup-free')) {
             node.disabled = true;
             if ('readOnly' in node) node.readOnly = true;
         }
         if (node.querySelectorAll) {
             node.querySelectorAll('input, select, textarea').forEach(function (el) {
-                if (allowIds.has(el.id) || el.matches('.sup-in')) return; // خانات السوبر فايزر: app-sup.js بيقفلها
+                if (allowIds.has(el.id) || el.matches('.sup-in, .sup-free')) return; // خانات السوبر فايزر: app-sup.js بيقفلها
                 el.disabled = true;
                 if ('readOnly' in el) el.readOnly = true;
             });
@@ -118,24 +118,36 @@ function lockEditAgain() {
         const supUse = inventoryData.map(() => null);
         const supTotals = inventoryData.map(() => 0), ownTotals = inventoryData.map(() => 0);
         let supMeta = { sid: '', at: null }; // sid = رقم الجرد الحالي (بيتغيّر مع المسح والجرد الجديد)، at = وقت الجلب
+        const SUP_CELLS = ['u', 'u2', 'u3']; // خاناته الثلاث
         function cleanSup(e) {
             if (!e) return null;
             const r = {};
-            ['p', 'u', 'c'].forEach(k => { const v = String(e[k] == null ? '' : e[k]).trim(); if (v) r[k] = v; });
-            return Object.keys(r).length ? r : null;
+            ['p', ...SUP_CELLS, 'c'].forEach(k => { const v = String(e[k] == null ? '' : e[k]).trim(); if (v) r[k] = v; });
+            if (!Object.keys(r).length) return null;
+            const w = cleanTareUse(e.w); // علب وسطول مطروحة
+            if (w.length) r.w = w;
+            return r;
         }
-        // نفس معادلة calculateRow: طرود × حجمها + كراتين × حجمها + حبات بالمعامل، وبعدها الغرام والباتش
-        function supTotal(item, e, pkg, csz, op, val, bf) {
-            if (!e) return 0;
-            let unit = evaluateExpression(e.u);
+        // نفس معادلة calculateRow: طرود × حجمها + كراتين × حجمها + حبات بالمعامل، وبعدها الغرام والعلبة والباتش
+        // ما بيطلع سالب ولا لانهائي أبداً: بيرجع 0 مع السبب (err)، والخانة بتحمرّ
+        function supCalc(item, e, pkg, csz, op, val, bf) {
+            if (!e) return { total: 0, err: '' };
+            const raw = SUP_CELLS.reduce((t, k) => t + evaluateExpression(e[k]), 0);
+            let unit = raw;
             if (!bf) unit = op === '*' ? unit * val : (val !== 0 ? unit / val : 0);
             let t = evaluateExpression(e.p) * pkg + evaluateExpression(e.c) * csz + unit;
             if (item.unit === 'G' || item.unit === 'ML') t *= 1000;
-            return bf ? t / 1000 * bf : t;
+            if (!isFinite(t)) return { total: 0, err: 'inf' };
+            if (t < -1e-6) return { total: 0, err: 'neg' };
+            const s = applyTare(item, e.w, t, tareUnitMult(raw, op, val, bf));
+            if (s.state === 'less') return { total: 0, err: 'less' };
+            t = Math.max(0, s.net);
+            return { total: bf ? t / 1000 * bf : t, err: '' };
         }
-        function rowSupTotal(i, e) {
+        const supTotal = (...a) => supCalc(...a).total;
+        function rowSupCalc(i, e) {
             const val = id => document.getElementById(`${id}-${i}`).value;
-            return supTotal(inventoryData[i], e, parseFloat(val('package')) || 1, cartonSizeOf(i), val('secondOp'), parseFloat(val('secondVal')) || 1, getBatchFactor(i));
+            return supCalc(inventoryData[i], e, parseFloat(val('package')) || 1, cartonSizeOf(i), val('secondOp'), parseFloat(val('secondVal')) || 1, getBatchFactor(i));
         }
 
         // ─── مفاتيح الخانات ───
@@ -295,7 +307,7 @@ function lockEditAgain() {
             // التحويل إلى باتش: (المجموع بالوحدة الخام ÷ 1000) × معامل الباتش
             if (bf) total = total / 1000 * bf;
             ownTotals[index] = total;
-            supTotals[index] = rowSupTotal(index, supUse[index]);
+            supTotals[index] = rowSupCalc(index, supUse[index]).total;
             total += supTotals[index];
             updateSupTag(index);
             document.getElementById(`result-${index}`).textContent = total.toLocaleString('en-US', { maximumFractionDigits: bf ? 5 : 2 });

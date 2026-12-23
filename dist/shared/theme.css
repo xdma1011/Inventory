@@ -133,6 +133,7 @@ body.view-only .csv-details { display: none; }
 .db-name em { display: block; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* ─── جرد السوبر فايزر ─── */
+#branchNav a.counting::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-start: 6px; border-radius: 50%; background: #e5484d; vertical-align: middle; } /* الفرع اللي عم ينجرد هلق */
 .sup-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .sup-box > div { flex: 1 1 170px; }
 .sup-box b, .sup-box small { display: block; }
@@ -145,8 +146,8 @@ body.view-only .csv-details { display: none; }
 .sup-list { display: none; }
 .container[data-view="sup"] #supList, .container[data-view="buy"] #supBuy { display: block; }
 .container:is([data-view="sup"], [data-view="buy"]) .diff-board { display: none; }
-body.review-only .seg { flex-wrap: wrap; }
-body.review-only .seg button { flex: 1 1 30%; }
+.seg { flex-wrap: wrap; }
+.seg button { flex: 1 1 30%; }
 .sup-title { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; font-size: 15px; font-weight: 700; }
 .sup-pad { padding-top: 10px; border-top: 1px solid var(--line); }
 .sup-minrow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 44px; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; }
@@ -166,6 +167,16 @@ body.review-only .seg button { flex: 1 1 30%; }
 .sup-in { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 17px; direction: ltr; text-align: center; }
 .sup-in:disabled { background: var(--surface-2); color: var(--ink); opacity: 1; }
 .sup-in.bad { border-color: var(--neg); }
+.sup-row.error { border-color: var(--neg); background: var(--neg-soft); }
+.sup-tares { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sup-tare { display: inline-flex; align-items: center; gap: 6px; padding-inline-start: 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13px; }
+.sup-tare.on { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+.sup-tares button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 14px; font-weight: 700; cursor: pointer; }
+.sup-tares button:disabled { opacity: .5; }
+.sup-tares .add { border: 1px dashed var(--line-strong); background: transparent; }
+.sup-tareform { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.sup-free { min-width: 0; min-height: 46px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.sup-tareform .save { background: var(--primary); color: var(--primary-ink); }
 .sup-sum { margin-top: 6px; font-size: 14px; font-weight: 700; color: var(--pos); }
 .sup-sum:empty { display: none; }
 .sup-sum.bad { color: var(--neg); }

@@ -42,7 +42,7 @@
         let invView = FORCE_VIEW_PARAM ? 'sup' : 'board'; // رابط المراجعة: خانات السوبر فايزر أول، والفروقات بعد ما ينجلب جرده
         const boardOpen = {}; // أي قسم فتحه أو سكّره المستخدم بيضل على حاله مع كل تحديث
         function setInvView(v) {
-            invView = v === 'table' || v === 'neg' || ((v === 'sup' || v === 'buy') && FORCE_VIEW_PARAM) ? v : 'board';
+            invView = v === 'table' || v === 'neg' || (v === 'sup' && (FORCE_VIEW_PARAM || !VIEW_ONLY)) || (v === 'buy' && FORCE_VIEW_PARAM) ? v : 'board';
             if (!FORCE_VIEW_PARAM) try { localStorage.setItem(INV_VIEW_LS_KEY, invView); } catch (e) {}
             applyInvView();
         }

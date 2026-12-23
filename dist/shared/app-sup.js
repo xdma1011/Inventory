@@ -2,7 +2,7 @@
 // الحساب نفسه (supTotal) والمتغيرات (supUse, supMeta) بـ app.js، لأن calculateRow بتستعملهم.
         const SUP_ROW = (window.BRANCH_ID || 'gardens') + '__sup';
         const SUP_LS_KEY = 'supCount_' + (window.BRANCH_ID || 'gardens') + '_v1';
-        const SUP_KS = ['p', 'u', 'c']; // بيكتب بالحبة بس (u). الطرد والكرتونة بيبينوا بس إذا فيهم رقم انكتب قبل ما ينشالوا
+        const SUP_KS = ['p', ...SUP_CELLS, 'c']; // بيكتب بالحبة بس (u). الطرد والكرتونة بيبينوا بس إذا فيهم رقم انكتب قبل ما ينشالوا
         const SUP_BAGS = ['sk-0040', 'sk-0041']; // المعالق والشوك: بالكيس، ما في منهم حبة لحالها
         const supFilled = data => Object.values(data || {}).filter(e => cleanSup(e)).length;
         const supBad = v => !!String(v || '').trim() && !exprIsValid(v);
@@ -20,24 +20,28 @@
             if (VIEW_ONLY) return;
             if (supabaseClient && navigator.onLine) try { await fetchSupRow(); } catch (e) { console.warn('sup status', e); }
             renderSupBox();
+            fillSupInputs();
         }
         function renderSupBox() {
             const note = document.getElementById('supNote');
             if (!note || VIEW_ONLY) return;
             const n = supRow && supRow.sid === supMeta.sid ? supFilled(supRow.data) : 0, pulled = supMeta.at;
             const late = pulled && n && supRow.at > (supMeta.src || '');
-            note.textContent = late ? '⚠️ عدّل بعد ما جبت جرده. اجلبه من جديد'
+            note.textContent = supMeta.wiped ? 'مسحته من عندك. شغله محفوظ عنده، و«جلب» بيرجّعه'
+                : late ? '⚠️ عدّل بعد ما جبت جرده. اجلبه من جديد'
                 : pulled ? `انضاف ${supUse.filter(Boolean).length} صنف ${liveTime(pulled)}، والفروقات ظاهرة عنده`
                 : n ? `كتب ${n} صنف، آخر تعديل ${liveTime(supRow.at)}` : 'لسا ما كتب شي';
             if (activeBranch === (window.BRANCH_ID || 'gardens')) note.textContent += ' · صفحته على هالفرع';
             document.getElementById('supPullBtn').textContent = pulled ? '📥 جلب من جديد' : '📥 جلب جرده';
             document.getElementById('supOpenBtn').hidden = !pulled;
+            document.getElementById('supWipeBtn').hidden = !!supMeta.wiped || !(n || supUse.some(Boolean));
         }
         async function publishSup(okMsg) {
             inventoryData.forEach((_, i) => calculateRow(i));
             refreshOpenCard();
             saveData(true);
             renderSupBox();
+            fillSupInputs();
             const res = await autoPush(true);
             if (res === 'pushed') showToast(okMsg, 'success');
             else showToast(res === 'skipped' ? 'انحفظ عندك، بس في نسخة أحدث بالسحابة — اكبس «🔄 تحديث»' : 'انحفظ عندك، وبيوصله أول ما يرجع النت', 'warning');
@@ -48,13 +52,14 @@
             const btn = document.getElementById('supPullBtn');
             btn.disabled = true;
             try {
-                const row = await fetchSupRow(), n = row ? supFilled(row.data) : 0;
-                const bad = row ? inventoryData.filter(it => { const e = lookupByItem(row.data, it); return e && SUP_KS.some(k => supBad(e[k])); }).map(it => it.name) : [];
+                const row = await fetchSupRow();
+                const data = mergeSup(supMeta.fix, row && row.data), n = supFilled(data); // تعديلك وتعديله على نفس الصنف: الأحدث بيمشي
+                const bad = inventoryData.filter((it, i) => supProblem(i, lookupByItem(data, it))).map(it => it.name);
                 const ask = (n ? `السوبر فايزر كتب ${n} صنف.\nبينضافوا لجردك بخانة لحالهم، وبتطلعله الفروقات وبتتسكّر خاناته.` : 'السوبر فايزر ما كتب ولا صنف.\nبدك تطلعله الفروقات على جردك لحالك؟')
-                    + (bad.length ? `\n\n⚠️ في صيغة مش كاملة وبتنحسب صفر: ${bad.join('، ')}` : '');
+                    + (bad.length ? `\n\n⚠️ فيها غلط (سالب أو مش كاملة) وبتنحسب صفر: ${bad.join('، ')}` : '');
                 if (!confirm(ask)) return;
-                inventoryData.forEach((it, i) => { supUse[i] = row ? cleanSup(lookupByItem(row.data, it)) : null; });
-                supMeta = { sid: supMeta.sid, at: new Date().toISOString(), src: row ? row.at : '' };
+                inventoryData.forEach((it, i) => { supUse[i] = cleanSup(lookupByItem(data, it)); });
+                supMeta = { sid: supMeta.sid, at: new Date().toISOString(), src: row ? row.at : '', fix: Object.fromEntries(Object.entries(supMeta.fix || {}).filter(([k, e]) => data[k] === e)) }; // اللي عدّله هو بعدك: نسخته بتمشي
                 await publishSup(n ? `انضاف جرد السوبر فايزر ✓ ${n} صنف` : 'طلعت الفروقات عند السوبر فايزر ✓');
             } catch (e) {
                 console.error('Sup pull failed', e);
@@ -64,10 +69,104 @@
         async function reopenSup() {
             if (VIEW_ONLY || !confirm('ينشال جرد السوبر فايزر من جردك، وترجع خاناته مفتوحة وتنخفي عنه الفروقات؟\nأرقامه بتضل عنده.')) return;
             supUse.fill(null);
-            supMeta = { sid: supMeta.sid, at: null };
+            supMeta = { sid: supMeta.sid, at: null, fix: supMeta.fix };
             await publishSup('رجعت خاناته مفتوحة ✓');
         }
-        const supText = i => { const e = supUse[i]; return e ? SUP_KS.filter(k => e[k]).map(k => `${{ p: groupNames(i).pkg.one, u: supUnitName(i), c: 'كرتونة' }[k]}: \u2066${e[k]}\u2069`).join(' · ') : ''; };
+        async function wipeSup() {
+            if (VIEW_ONLY || !confirm('ينمسح جرد السوبر فايزر من عندك إنت بس، مع تعديلاتك عليه؟\nشغله بيضل كامل عنده، و«جلب» بيرجّعه.')) return;
+            supUse.fill(null);
+            supMeta = { sid: supMeta.sid, at: supMeta.at, src: supMeta.src, wiped: true };
+            await publishSup('انمسح من عندك ✓ وشغله ضل عنده');
+        }
+
+        // ═══════════ نفس الصفحة عند الطرفين: هو بيكتب بشغله، وإنت بنسختك عندك (supMeta.fix) — تعديلك ما بيغيّر أرقامه ═══════════
+        function supEntries() {
+            if (FORCE_VIEW_PARAM) return supMine.data;
+            if (supMeta.at) { const o = {}; inventoryData.forEach((it, i) => { if (supUse[i]) o[keyForItem(it)] = supUse[i]; }); return mergeSup(o, supMeta.fix); }
+            const live = supRow && supRow.sid === supMeta.sid && !supMeta.wiped ? supRow.data : null;
+            return mergeSup(supMeta.fix, live);
+        }
+        const supEntry = i => lookupByItem(supEntries(), inventoryData[i]) || {};
+        function writeSup(i, patch) {
+            const key = keyForItem(inventoryData[i]), old = supEntry(i);
+            const last = Math.max(old.t || 0, ((supMeta.fix || {})[key] || {}).t || 0);
+            const e = Object.assign({}, old, patch, { t: Math.max(Date.now(), last + 1) });
+            if (FORCE_VIEW_PARAM) {
+                supMine.data[key] = e;
+                supMine.dirty = true;
+                supState = '⏳ عم ينحفظ';
+                saveSupMine();
+                scheduleSupPush(1500);
+            } else {
+                supMeta = Object.assign({}, supMeta, { fix: Object.assign({}, supMeta.fix, { [key]: e }) });
+                if (supMeta.at) supUse[i] = cleanSup(e);
+                calculateRow(i); // وبتنحفظ وبترتفع لحالها
+                renderSupBox();
+            }
+            updateSupRow(i);
+            renderSupHead();
+        }
+        const SUP_ERR = { bad: '⚠️ الصيغة غلط أو مش كاملة', neg: '⛔ الناتج بالسالب. راجع الأرقام', inf: '⛔ قسمة على صفر. راجع الأرقام', less: '⛔ الوزن أقل من العلبة. راجع الأرقام' };
+        function supProblem(i, e) {
+            if (!e) return '';
+            return SUP_KS.some(k => supBad(e[k])) ? 'bad' : rowSupCalc(i, cleanSup(e)).err;
+        }
+        const supLocked = () => FORCE_VIEW_PARAM && (!!supMeta.at || supMine.sid === null); // null = لسا ما وصل جرد هالفرع
+
+        // ─── علب وسطول للطرح ───
+        const supTareKey = i => 'w:' + keyForItem(inventoryData[i]); // علبه هو: مع حدوده، فبتضل من جرد لجرد
+        const supOwnTares = i => cleanTares((supMin.data[supTareKey(i)] || {}).v);
+        let supTareForm = null; // الصنف اللي نموذج إضافة العلبة مفتوح فيه
+        function supTareList(i) {
+            const out = [];
+            taresOf(i).concat(FORCE_VIEW_PARAM ? supOwnTares(i) : [], cleanTareUse(supEntry(i).w)).forEach(d => { if (!out.some(x => x.id === d.id || (x.name === d.name && x.g === d.g))) out.push(d); });
+            return out;
+        }
+        function renderSupTares(i) {
+            const box = document.querySelector(`.sup-row[data-i="${i}"] .sup-tares`);
+            if (!box || (supTareForm === i && box.querySelector('.sup-free'))) return; // عم يكتب علبة جديدة
+            const uses = cleanTareUse(supEntry(i).w), off = supLocked();
+            box.replaceChildren();
+            const btn = (cls, txt, label, fn) => { const b = mkBtn(cls, txt, label, fn); b.disabled = off; return b; };
+            supTareList(i).forEach(d => {
+                const u = uses.find(x => x.id === d.id || (x.name === d.name && x.g === d.g)), c = u ? u.c : 0, wrap = document.createElement('div');
+                wrap.className = 'sup-tare' + (c ? ' on' : '');
+                const name = document.createElement('span');
+                name.textContent = `${d.name} ${fmtG(d.g)} غ` + (c > 1 ? ` × ${c}` : '');
+                wrap.appendChild(name);
+                if (c) wrap.append(btn('', '−', 'أقل', () => setSupTare(i, d, c - 1)), btn('', '+', 'علبة كمان', () => setSupTare(i, d, c + 1)));
+                else wrap.appendChild(btn('', 'اطرح', 'اطرح ' + d.name, () => setSupTare(i, d, 1)));
+                box.appendChild(wrap);
+            });
+            if (supTareForm === i && !off) {
+                const f = document.createElement('div');
+                f.className = 'sup-tareform';
+                f.innerHTML = '<input class="sup-free" type="text" maxlength="30" placeholder="علبة أو سطل" aria-label="الاسم"><input class="sup-free" type="text" inputmode="decimal" placeholder="الوزن بالغرام" aria-label="الوزن بالغرام">';
+                f.append(mkBtn('save', 'احفظ واطرح', 'احفظ العلبة واطرحها', () => saveSupTare(i, f)), mkBtn('', 'إلغاء', 'إلغاء', () => { supTareForm = null; f.remove(); renderSupTares(i); }));
+                box.appendChild(f);
+            } else if (!off) box.appendChild(btn('add', '➕ علبة أو سطل', 'أضف علبة أو سطل', () => { const old = supTareForm; supTareForm = i; if (old !== null && old !== i) { const o = document.querySelector(`.sup-row[data-i="${old}"] .sup-tareform`); if (o) o.remove(); renderSupTares(old); } renderSupTares(i); const x = document.querySelector(`.sup-row[data-i="${i}"] .sup-free`); if (x) x.focus(); }));
+        }
+        function setSupTare(i, d, c) {
+            const rest = cleanTareUse(supEntry(i).w).filter(x => x.id !== d.id && !(x.name === d.name && x.g === d.g));
+            writeSup(i, { w: c > 0 ? rest.concat({ id: d.id, name: d.name, g: d.g, c }) : rest });
+        }
+        function saveSupTare(i, f) {
+            const [nm, gr] = f.querySelectorAll('input'), p = parseTareG(gr.value);
+            if (!p) { showToast('اكتب وزن العلبة بالغرام، مثلاً 350', 'error'); gr.focus(); return; }
+            const d = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: nm.value.replace(/\s+/g, ' ').trim().slice(0, 30) || 'علبة', g: p.g };
+            if (FORCE_VIEW_PARAM) {
+                const k = supTareKey(i), old = supMin.data[k] || {};
+                supMin.data[k] = { v: supOwnTares(i).concat(d), t: Math.max(Date.now(), (old.t || 0) + 1) };
+                supMin.dirty = true;
+                saveSupMin();
+                clearTimeout(supMinTimer);
+                supMinTimer = setTimeout(syncSupMin, 1500);
+            } else editExtras(i, { tares: taresOf(i).concat(d) });
+            supTareForm = null;
+            f.remove();
+            setSupTare(i, d, 1);
+        }
+        const supText = i => { const e = supUse[i]; return e ? SUP_KS.filter(k => e[k]).map(k => `${{ p: groupNames(i).pkg.one, c: 'كرتونة' }[k] || supUnitName(i)}: \u2066${e[k]}\u2069`).concat((e.w || []).map(w => `ناقص ${String(w.name).replace(/[&<>"]/g, '')} ${fmtG(w.g)} غ × ${w.c}`)).join(' · ') : ''; };
         const supUnitName = i => SUP_BAGS.includes(inventoryData[i].sku.toLowerCase()) ? 'كيس' : inventoryData[i].unitName || { G: 'كيلو', ML: 'لتر', KG: 'كيلو' }[inventoryData[i].unit] || 'حبة';
         const supNum = n => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
         function updateSupTag(i) {
@@ -122,16 +221,9 @@
             } catch (e) { console.warn('sup merge', e); }
         }
         function onSupInput(el) {
-            const i = +el.dataset.i, item = inventoryData[i], clean = sanitizeExprValue(el.value);
+            const clean = sanitizeExprValue(el.value);
             if (clean !== el.value) el.value = clean;
-            const key = keyForItem(item), old = supMine.data[key] || {};
-            supMine.data[key] = Object.assign({}, old, { [el.dataset.k]: clean.trim(), t: Math.max(Date.now(), (old.t || 0) + 1) });
-            supMine.dirty = true;
-            supState = '⏳ عم ينحفظ';
-            saveSupMine();
-            updateSupRow(i);
-            renderSupHead();
-            scheduleSupPush(1500);
+            writeSup(+el.dataset.i, { [el.dataset.k]: clean.trim() });
         }
         function scheduleSupPush(ms) { clearTimeout(supTimer); supTimer = setTimeout(pushSup, ms); }
         async function pushSup() {
@@ -161,21 +253,22 @@
         }
         function renderSupHead() {
             const el = document.getElementById('supHead');
+            if (el && !FORCE_VIEW_PARAM) { el.textContent = supMeta.at ? 'جرد السوبر فايزر اللي جلبته. تعديلك هون بيتغيّر عندك بس، وأرقامه بتضل عنده' : 'شغل السوبر فايزر لحظة بلحظة. تعديلك هون عندك بس، وبينحسب لما تجلب جرده'; return; }
             if (el) el.textContent = supMeta.at ? '🔒 انضاف جردك، والفروقات ظاهرة' : [`كتبت ${supFilled(supMine.data)} صنف`, supState].filter(Boolean).join(' · ');
         }
         // القائمة بتنبنى مرة وحدة، وبعدها بتتحدّث الأرقام بس، عشان ما تطير الخانة وهو عم يكتب
         function renderSupList() {
             const box = document.getElementById('supList');
-            if (!box || !FORCE_VIEW_PARAM || !document.getElementById('package-0')) return;
+            if (!box || (VIEW_ONLY && !FORCE_VIEW_PARAM) || !document.getElementById('package-0')) return;
             if (!box.children.length) {
                 box.innerHTML = '<p class="sup-head" id="supHead" role="status"></p>' + inventoryData.map((it, i) => {
                     const gn = groupNames(i), cs = cartonSizeOf(i), pk = multInfo(i, 'pkg');
-                    const f = (k, label, hint) => `<label ${k === 'u' ? '' : 'hidden'}><span>${label}${hint ? ` <small>${hint}</small>` : ''}</span><input type="text" class="sup-in" inputmode="decimal" autocomplete="off" data-i="${i}" data-k="${k}" oninput="onSupInput(this)" onfocus="showSupOps(this)"></label>`;
+                    const f = (k, label, hint) => `<label ${SUP_CELLS.includes(k) ? '' : 'hidden'}><span>${label}${hint ? ` <small>${hint}</small>` : ''}</span><input type="text" class="sup-in" inputmode="decimal" autocomplete="off" data-i="${i}" data-k="${k}" oninput="onSupInput(this)" onfocus="showSupOps(this)"></label>`;
                     const un = multInfo(i, 'unit');
                     return `<div class="sup-row" data-i="${i}"><div class="sup-name"><b>${it.name}</b><span>الجرد الأساسي: <bdi dir="ltr" data-own></bdi></span></div><div class="sup-fields">`
-                        + f('u', supUnitName(i), un.val !== 1 ? `${un.op === '/' ? '÷' : '×'} ${supNum(un.val)}` : '')
+                        + f('u', supUnitName(i), un.val !== 1 ? `${un.op === '/' ? '÷' : '×'} ${supNum(un.val)}` : '') + f('u2', '2') + f('u3', '3')
                         + f('p', gn.pkg.one, `× ${supNum(pk.val)}`) + f('c', 'كرتونة', `× ${supNum(cs)}`)
-                        + '</div><div class="sup-sum" data-sum></div></div>';
+                        + `</div>${TARE_UNIT[it.unit] ? '<div class="sup-tares"></div>' : ''}<div class="sup-sum" data-sum></div></div>`;
                 }).join('') + '<p class="db-empty" id="supNone" hidden>ما في نتائج</p>';
                 fillSupInputs();
             }
@@ -183,7 +276,7 @@
             let shown = 0;
             box.querySelectorAll('.sup-row').forEach(r => { const hit = !q || itemMatchesSearch(inventoryData[r.dataset.i], q); r.hidden = !hit; if (hit) shown++; });
             document.getElementById('supNone').hidden = !!shown;
-            box.querySelectorAll('.sup-in').forEach(el => { el.disabled = !!supMeta.at || supMine.sid === null; }); // null = لسا ما وصل جرد هالفرع
+            box.querySelectorAll('.sup-in').forEach(el => { el.disabled = supLocked(); });
             inventoryData.forEach((_, i) => updateSupRow(i));
             renderSupHead();
         }
@@ -191,22 +284,23 @@
         function updateSupRow(i) {
             const row = document.querySelector(`.sup-row[data-i="${i}"]`);
             if (!row) return;
-            const unit = SUP_UNITS[resultUnitOf(i)] || resultUnitOf(i), e = lookupByItem(supMine.data, inventoryData[i]) || {};
+            const unit = SUP_UNITS[resultUnitOf(i)] || resultUnitOf(i), e = supEntry(i);
             row.querySelector('[data-own]').textContent = supNum(ownTotals[i] || 0);
-            const bad = SUP_KS.some(k => supBad(e[k])), has = !!cleanSup(e), sum = row.querySelector('[data-sum]');
+            const err = supProblem(i, e), bad = !!err, has = !!cleanSup(e), sum = row.querySelector('[data-sum]');
+            renderSupTares(i);
             row.querySelectorAll('.sup-in').forEach(el => {
-                el.classList.toggle('bad', supBad(e[el.dataset.k]));
-                if (el.dataset.k !== 'u') el.parentElement.hidden = !e[el.dataset.k] && document.activeElement !== el;
+                el.classList.toggle('bad', supBad(e[el.dataset.k]) || (bad && err !== 'bad' && !!e[el.dataset.k]));
+                if (!SUP_CELLS.includes(el.dataset.k)) el.parentElement.hidden = !e[el.dataset.k] && document.activeElement !== el;
             });
             row.classList.toggle('filled', has && !bad);
-            sum.textContent = bad ? '⚠️ الصيغة مش كاملة' : has ? `جردك: \u2066${supNum(rowSupTotal(i, cleanSup(e)))}\u2069 ${unit}` : '';
+            row.classList.toggle('error', bad);
+            sum.textContent = bad ? SUP_ERR[err] : has ? `${FORCE_VIEW_PARAM ? 'جردك' : 'جرده'}: \u2066${supNum(rowSupCalc(i, cleanSup(e)).total)}\u2069 ${unit}` : '';
             sum.classList.toggle('bad', bad);
         }
         function fillSupInputs() {
             document.querySelectorAll('#supList .sup-in').forEach(el => {
-                if (document.activeElement === el && !el.disabled && supMine.dirty) return;
-                const e = lookupByItem(supMine.data, inventoryData[el.dataset.i]);
-                el.value = (e && e[el.dataset.k]) || '';
+                if (document.activeElement === el && !el.disabled && (supMine.dirty || !FORCE_VIEW_PARAM)) return;
+                el.value = supEntry(el.dataset.i)[el.dataset.k] || '';
             });
             inventoryData.forEach((_, i) => updateSupRow(i));
             renderSupHead();
@@ -237,7 +331,10 @@
             el.closest('.sup-row').querySelector('.sup-fields').after(bar);
         }
         function updateSupSeg() {
-            ['segSup', 'segBuy'].forEach(id => { document.getElementById(id).hidden = !FORCE_VIEW_PARAM; });
+            document.getElementById('segBuy').hidden = !FORCE_VIEW_PARAM;
+            const seg = document.getElementById('segSup');
+            seg.hidden = VIEW_ONLY && !FORCE_VIEW_PARAM;
+            seg.textContent = FORCE_VIEW_PARAM ? 'جردك' : '🍳 جرده';
             document.getElementById('segBoard').hidden = FORCE_VIEW_PARAM && !supMeta.at;
         }
         // ═══════════ مشتريات السوبر فايزر: حدوده هو، لفايدته بس — ما بتوصل لحدود صاحب الجرد ولا بتنمسح مع جرد جديد ═══════════
@@ -323,10 +420,18 @@
         // ═══════════ صفحة السوبر فايزر بتلحق الفرع المفتوح عند صاحب الجرد ═══════════
         const ACTIVE_ROW = '__active', ACTIVE_CHANNEL = 'inventory-live-active';
         let activeBranch = null, activeTimer = null, activeChannel = null, moving = false, lastTyped = 0;
+        // الفرع الحالي = آخر فرع انفتح أو انكتب فيه رقم. وقت التعديل محفوظ مع جرد كل فرع، فبيمشي حتى لو صاحب الجرد فاتح أكثر من نافذة
+        const branchLinks = () => [...document.querySelectorAll('#branchNav a[data-branch]')];
+        let activeAt = 0;
         async function readActiveBranch() {
-            const { data, error } = await supabaseClient.from(SUPABASE_TABLE).select('payload').eq('branch_id', ACTIVE_ROW).maybeSingle();
+            const { data, error } = await supabaseClient.from(SUPABASE_TABLE).select('branch_id, ts:payload->>timestamp, branch:payload->>branch, at:payload->>at')
+                .in('branch_id', [ACTIVE_ROW, ...branchLinks().map(a => a.dataset.branch)]);
             if (error) throw error;
-            activeBranch = (data && payloadObj(data.payload).branch) || null;
+            activeBranch = null; activeAt = 0;
+            (data || []).forEach(r => {
+                const t = new Date(r.branch_id === ACTIVE_ROW ? r.at : r.ts).getTime() || 0;
+                if (t > activeAt) { activeAt = t; activeBranch = r.branch_id === ACTIVE_ROW ? r.branch : r.branch_id; }
+            });
             return activeBranch;
         }
         function joinActive(onMove) {
@@ -337,17 +442,24 @@
                 activeChannel.subscribe(() => {});
             } catch (e) { console.warn('active off', e); }
         }
-        // صاحب الجرد: الفرع بيصير «الحالي» بعد 5 ثواني والصفحة قدامه، عشان الفتحة السريعة ما تنقل السوبر فايزر
-        function scheduleAnnounce() {
+        // صاحب الجرد: الفرع بيصير «الحالي» بعد ثانيتين والصفحة قدامه، عشان الفتحة السريعة ما تنقل السوبر فايزر
+        function scheduleAnnounce(ms) {
             clearTimeout(activeTimer);
-            if (!document.hidden) activeTimer = setTimeout(announceBranch, 5000);
+            if (!document.hidden) activeTimer = setTimeout(announceBranch, ms > 0 ? ms : 2000);
+        }
+        // كتابة رقم بالفرع: بيصير الحالي على طول، بدون ما نستنى الرفع
+        let editAnnounced = 0;
+        function announceOnEdit() {
+            if (VIEW_ONLY || Date.now() - editAnnounced < 10000) return;
+            editAnnounced = Date.now();
+            scheduleAnnounce(300);
         }
         async function announceBranch() {
             const me = window.BRANCH_ID || 'gardens';
             if (VIEW_ONLY || document.hidden || !supabaseClient) return;
             try {
                 if (await readActiveBranch() !== me) {
-                    const at = new Date().toISOString();
+                    const at = new Date(Math.max(Date.now(), activeAt + 1)).toISOString();
                     const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert({ branch_id: ACTIVE_ROW, payload: { branch: me, at }, history: [], updated_at: at });
                     if (error) throw error;
                     activeBranch = me;
@@ -356,17 +468,20 @@
             } catch (e) { console.warn('announce branch', e); }
             renderSupBox();
         }
-        async function followOwner() {
+        async function followOwner(force) { // force === true: كبسة «تحديث» — بتروح للفرع الحالي على طول حتى لو كان متنقل بإيده
+            if (force === true) { setManualFrom(null); lastTyped = 0; }
             clearTimeout(activeTimer);
             if (!FORCE_VIEW_PARAM || moving || document.hidden || !supabaseClient) return;
             const again = ms => { activeTimer = setTimeout(followOwner, ms); };
             try {
                 const b = await readActiveBranch(), me = window.BRANCH_ID || 'gardens';
-                const links = [...document.querySelectorAll('#branchNav a[data-branch]')], to = links.find(a => a.dataset.branch === b);
-                if (!to) { again(15000); return; }
-                links.forEach(a => { a.style.display = a.dataset.branch === me ? '' : 'none'; }); // الفرع مش باختياره
-                if (b === me) { again(15000); return; }
-                if (Date.now() - lastTyped < 8000) { again(4000); return; } // عم يكتب: ما بننقله بنص الرقم
+                const links = branchLinks(), to = links.find(a => a.dataset.branch === b);
+                links.forEach(a => a.classList.toggle('counting', a === to));
+                if (!to) { again(10000); return; }
+                // راح لفرع بإيده: بيضل فيه لحد ما صاحب الجرد ينتقل لفرع ثاني
+                if (b === me || (manualFrom() && manualFrom() !== b)) setManualFrom(null);
+                if (b === me || manualFrom() === b) { again(10000); return; }
+                if (Date.now() - lastTyped < 5000) { again(1500); return; } // عم يكتب: ما بننقله بنص الرقم
                 // شغله بهالفرع لازم يوصل للسحابة قبل ما يطلع منه
                 if (supMine.dirty) await pushSup();
                 if (supMin.dirty) await syncSupMin();
@@ -374,15 +489,32 @@
                 moving = true;
                 try { sessionStorage.setItem('toastNext', `انتقلت لـ${to.textContent.trim()}، لأن الجرد هلق هناك`); } catch (e) {}
                 location.replace(to.href);
-            } catch (e) { console.warn('follow', e); again(15000); }
+            } catch (e) { console.warn('follow', e); again(10000); }
+        }
+        const MANUAL_KEY = 'supManualFrom';
+        const manualFrom = () => { try { return sessionStorage.getItem(MANUAL_KEY); } catch (e) { return null; } };
+        const setManualFrom = b => { try { if (b) sessionStorage.setItem(MANUAL_KEY, b); else sessionStorage.removeItem(MANUAL_KEY); } catch (e) {} };
+        // التنقل اليدوي: بنرفع اللي كتبه أول (بحد أقصى 3 ثواني)، وبعدها بيروح
+        async function manualNav(e) {
+            const a = e.target.closest('#branchNav a[data-branch]');
+            if (!a) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (moving || a.dataset.branch === (window.BRANCH_ID || 'gardens')) return;
+            moving = true;
+            setManualFrom(activeBranch && activeBranch !== a.dataset.branch ? activeBranch : null);
+            await Promise.race([Promise.all([supMine.dirty && pushSup(), supMin.dirty && syncSupMin()]), new Promise(r => setTimeout(r, 3000))]);
+            location.href = a.href;
         }
         document.addEventListener('DOMContentLoaded', () => {
             updateSupSeg();
             if (!VIEW_ONLY) {
                 renderSupBox();
+                document.getElementById('searchInput').addEventListener('input', () => { if (invView === 'sup') renderSupList(); });
                 setTimeout(refreshSupBox, 2500);
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSupBox(); scheduleAnnounce(); });
-                window.addEventListener('online', scheduleAnnounce);
+                ['online', 'focus', 'pageshow'].forEach(ev => window.addEventListener(ev, () => scheduleAnnounce()));
+                document.addEventListener('input', e => { if (e.target.matches('input[id^="input"], input[id^="cinput"]')) announceOnEdit(); }, true);
                 joinActive();
                 scheduleAnnounce();
                 return;
@@ -390,9 +522,11 @@
             if (!FORCE_VIEW_PARAM) return;
             document.getElementById('searchInput').addEventListener('input', () => { renderSupList(); renderSupBuy(); });
             document.addEventListener('input', () => { lastTyped = Date.now(); }, true);
+            if ((performance.getEntriesByType('navigation')[0] || {}).type === 'reload') setManualFrom(null); // الرفرش زي كبسة «تحديث»
             setTimeout(() => { renderSupList(); renderSupBuy(); mergeSupFromCloud(); syncSupMin(); followOwner(); }); // بعد ما ينبني الجدول: الحساب بيقرأ حجم الطرد منه
             scheduleSupPush(4000); // شغل ضل من آخر مرة بدون نت
             document.addEventListener('visibilitychange', () => { if (document.hidden) { pushSup(); if (supMin.dirty) syncSupMin(); } else followOwner(); });
             joinActive(followOwner);
+            document.addEventListener('click', manualNav, true);
             window.addEventListener('online', async () => { await pullForViewer(false); scheduleSupPush(1500); syncSupMin(); followOwner(); });
         });

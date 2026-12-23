@@ -298,12 +298,18 @@
             localStorage.removeItem(window.LS_KEY);
             setDone(null);
             refreshOpenCard();
+            supRow = null;
+            supTareForm = null;
+            fillSupInputs();
             refreshSupBox();
         }
+        // بعد المسح: بينحفظ وبيترفع فوراً — وإلا «تحديث» أو تسكير الصفحة قبل الحفظ بيرجّع القديم من السحابة
+        function commitReset() { saveData(true); autoPush(true); }
         function clearAllData() {
             if (VIEW_ONLY) return;
             resetInventoryState();
             clearSystemData();
+            commitReset();
             showToast('تم مسح جميع البيانات', 'success');
         }
 
@@ -465,6 +471,7 @@
             loadPreviousSnapshot();
             inventoryData.forEach((_, i) => calculateRow(i));
             renderHistoryTab();
+            commitReset();
             showToast(archived ? 'تم حفظ الجرد السابق بالأرشيف، وبدأ جرد جديد ✓' : 'بدأ جرد جديد', 'success');
         }
 
