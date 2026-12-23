@@ -60,7 +60,7 @@
         let viewsTimer = null;
         function scheduleViewsRefresh() {
             clearTimeout(viewsTimer);
-            viewsTimer = setTimeout(() => { renderDiffBoard(); refreshCardList(); }, 120);
+            viewsTimer = setTimeout(() => { renderCountStatus(); renderDiffBoard(); refreshCardList(); }, 120);
         }
         function openCardFromBoard(idx) { switchMainTab('cards'); openItemCard(idx); }
         function renderDiffBoard() {

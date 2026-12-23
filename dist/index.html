@@ -20,8 +20,13 @@
     }
 
     .home { max-width: 720px; margin: 0 auto; }
+    .home-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .home h1 { font-size: 26px; font-weight: 800; }
     .home h2 { font-size: 14px; font-weight: 700; color: var(--muted); margin: 24px 2px 10px; }
+
+    .install { width: 100%; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--primary); border-radius: 14px; background: var(--primary-soft); color: var(--ink); font: 700 14px/1.6 var(--font); text-align: center; }
+    button.install { cursor: pointer; }
+    [hidden] { display: none; }
 
     .cards { display: grid; gap: 10px; }
 
@@ -52,10 +57,14 @@
 </style>
 </head>
 <body>
-<script>try { if (localStorage.getItem('darkMode_v1') === '1') document.body.classList.add('dark'); } catch (e) {}</script>
+<script src="shared/theme-toggle.js"></script>
+<script src="shared/pwa.js"></script>
 
 <main class="home">
-    <h1>نظام جرد المطعم</h1>
+    <div class="home-top"><h1>نظام جرد المطعم</h1><button type="button" class="theme-toggle">🌙 ليلي</button></div>
+
+    <button type="button" class="install" id="installBtn" hidden>📲 نزّل التطبيق على الموبايل — بيفتح بدون نت</button>
+    <p class="install" id="installHint" hidden>📲 لتنزيله على الآيفون: من Safari اكبس «مشاركة» وبعدها «إضافة إلى الشاشة الرئيسية»</p>
 
     <h2>الفروع</h2>
     <div class="cards">

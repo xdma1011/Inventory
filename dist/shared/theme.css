@@ -27,6 +27,19 @@ input[type="text"]:focus-visible, input[type="number"]:focus-visible, select:foc
 .header .build-stamp { color: var(--muted); opacity: 1; font-size: 11.5px; }
 body.view-only .view-only-badge { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); font-size: 12.5px; padding: 6px 12px; }
 
+.header-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.header-btns button, body.view-only .view-only-badge { min-height: 40px; margin: 0; border-radius: 12px; font-size: 13px; font-weight: 700; }
+.update-btn { padding: 0 16px; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-ink); cursor: pointer; }
+.update-btn:disabled { opacity: .7; }
+.view-only-badge:disabled { cursor: default; }
+.count-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.count-status b { display: block; font-size: 16px; font-weight: 800; }
+.count-status small { font-size: 13px; color: var(--muted); }
+.count-status.done { background: var(--pos-soft); border-color: var(--pos); }
+.count-status.done b { color: var(--pos); }
+.count-status.done small { color: var(--ink); }
+#doneBtn { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; cursor: pointer; }
+
 /* ─── الكبسات: أبيض بإطار، والمهم معبّى ─── */
 .btn { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); font-size: 14px; font-weight: 700; min-height: 44px; }
 .btn:hover { transform: none; filter: none; border-color: var(--primary); }
@@ -37,6 +50,7 @@ body.view-only .view-only-badge { background: var(--warn-soft); border-color: va
 .toggle-row { padding: 0 0 8px; }
 .btn-toggle, body.dark .btn-toggle { min-height: 40px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
 .btn-toggle.active, body.dark .btn-toggle.active { background: var(--primary-soft); color: var(--ink); border-color: var(--primary); }
+body.view-only .save-pill { display: none; }
 .save-pill, body.dark .save-pill:not(.bad) { background: transparent; color: var(--pos); font-size: 12px; margin-inline-start: auto; }
 .save-pill.bad { background: var(--neg); color: var(--surface); }
 
@@ -274,14 +288,11 @@ body.pad-open .card-search-wrap { position: static; }
 
 .op-navs, .op-ends { display: grid; gap: 6px; direction: rtl; }
 .op-navs { grid-area: opnavs; grid-template-columns: repeat(3, 1fr); }
-.op-ends { grid-area: opends; grid-template-columns: 1fr 1.6fr; }
+.op-ends { grid-area: opends; }
 .op-bar .op-nav, .op-bar.card-compact .op-nav { grid-area: auto; background: transparent; border: 1px solid var(--line-strong); box-shadow: none; font-size: 14.5px; height: 40px !important; padding: 0; line-height: 1; }
 .op-bar .op-nav.active, .op-bar.card-compact .op-nav.active { background: var(--primary-soft); border: 2px solid var(--primary); }
 .op-bar .op-ends button, .op-bar.card-compact .op-ends button { grid-area: auto; font-size: 16px; height: 50px !important; }
-.op-bar .op-done { background: var(--surface); border: 1.5px solid var(--primary); color: var(--ink); }
-.op-bar .op-next { background: var(--primary) !important; color: var(--primary-ink) !important; }
-.op-bar:not(.card-compact) .op-next { display: none; }
-.op-bar:not(.card-compact) .op-ends { grid-template-columns: 1fr; }
+.op-bar button.op-done, .op-bar.card-compact button.op-done { background: var(--primary); color: var(--primary-ink); }
 .op-bar [data-op="7"] { grid-area: k7; } .op-bar [data-op="8"] { grid-area: k8; } .op-bar [data-op="9"] { grid-area: k9; }
 .op-bar [data-op="4"] { grid-area: k4; } .op-bar [data-op="5"] { grid-area: k5; } .op-bar [data-op="6"] { grid-area: k6; }
 .op-bar [data-op="1"] { grid-area: k1; } .op-bar [data-op="2"] { grid-area: k2; } .op-bar [data-op="3"] { grid-area: k3; }
@@ -295,6 +306,10 @@ body.pad-open .bottom-nav { display: none; }
 body.pad-open .op-bar:not(.anchored) { bottom: 0; }
 .pad-fab { background: var(--primary); color: var(--primary-ink); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
 
+/* أثناء الإدخال: السابق/القائمة/التالي بيختفوا عشان ما ينكبسوا بالغلط (ومكانهم بيضل، فالشاشة ما بتنط) */
+body.pad-open .ic-nav,
+#itemCard:has(.icard-row input:focus:not([readonly])) .ic-nav { visibility: hidden; }
+
 /* ─── الشريط السفلي ─── */
 :root { --nav-bg: var(--surface); --nav-fg: var(--muted); --nav-active: var(--primary); --nav-pill: var(--primary-soft); }
 .bottom-nav { background: var(--surface); border-top: 1px solid var(--line); box-shadow: none; }
@@ -306,10 +321,10 @@ body.pad-open .op-bar:not(.anchored) { bottom: 0; }
 
 /* ─── النوافذ والقوائم ─── */
 .modal-overlay { background: rgba(16, 21, 18, .6); padding: 12px; }
-.modal-box, body.dark .modal-box, .addqty-box, body.dark .addqty-box, .wa-box { background: var(--surface) !important; color: var(--ink) !important; }
+.modal-box, body.dark .modal-box, .addqty-box, body.dark .addqty-box { background: var(--surface) !important; color: var(--ink) !important; }
 .modal-box { padding: 20px; max-height: 92vh; overflow-y: auto; }
-.modal-box h3, .addqty-title, .wa-title { color: var(--ink) !important; font-weight: 800; }
-.modal-box p, .bc-hint, .wa-sub { color: var(--muted) !important; }
+.modal-box h3, .addqty-title { color: var(--ink) !important; font-weight: 800; }
+.modal-box p, .bc-hint { color: var(--muted) !important; }
 .modal-box .btn { white-space: normal; }
 .more-menu, body.dark .more-menu { background: var(--surface); border: 1px solid var(--line); }
 .more-menu button, body.dark .more-menu button { color: var(--ink); min-height: 48px; }
@@ -328,9 +343,6 @@ body.pad-open .op-bar:not(.anchored) { bottom: 0; }
 .addqty-ops button, .addqty-btns button { background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); min-height: 46px; }
 .addqty-btns button.primary { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
 .addqty-preview { color: var(--pos); }
-.wa-box input { border-color: var(--primary) !important; }
-.wa-row button { background: var(--surface) !important; color: var(--ink) !important; border-color: var(--line-strong) !important; min-height: 46px; }
-.wa-row button.wa-primary { background: #14713a !important; border-color: #14713a !important; color: #fff !important; }
 .toast { background: var(--ink); color: var(--bg); max-width: calc(100vw - 24px); width: max-content; text-align: center; }
 .toast.success { background: #1c6b3d; color: #fff; }
 .toast.error { background: #b3261e; color: #fff; }
@@ -338,7 +350,6 @@ body.pad-open .op-bar:not(.anchored) { bottom: 0; }
 
 /* إغلاق مش حذف، فلونها عادي */
 .modal-box .btn-danger[onclick^="close"] { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
-.wa-box input, body.dark .wa-box input { background: var(--surface) !important; color: var(--ink) !important; }
 
 /* ─── المشتريات ─── */
 #shopTab {

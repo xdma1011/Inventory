@@ -7,12 +7,16 @@ shared/style.css   — التصميم الأساسي
 shared/theme.css   — الشكل الحالي لصفحات الجرد (بيغلب style.css)
 shared/app.js      — الجدول والحساب والحفظ
 shared/app-sync.js — المزامنة والنقل بين الأجهزة وأرشيف الجرودات
+shared/app-live.js — كبسة «تحديث»، «خلص الجرد»، وعرض السوبر فايزر (?view=1)
+shared/supplier-popup.js — مربعات الموردين ونافذة «عندك كذا، اشتري كذا»
+shared/pwa.js + sw.js — تنزيله كتطبيق وفتحه بدون نت (ملف جديد بالموقع لازم ينضاف لقائمة FILES بـ sw.js)
 shared/app-export.js — خانات الإدخال والباتش وتصدير CSV و Excel
 shared/app-diff.js — الفروقات: الجدول والصورة ورسائل الواتساب والأرقام غير المنطقية
 shared/app-pad.js — لوحة الأرقام وقفل الخانات والأدوات والأعمدة
 shared/app-barcode.js — الباركود والبحث الصوتي
 shared/app-cards.js — تبويب البطاقات
-shared/app-tabs.js — الوضع الليلي والتنقل بين التبويبات
+shared/theme-toggle.js — كبسة الثيم النهاري/الليلي لكل الصفحات
+shared/app-tabs.js — التنقل بين التبويبات
 shared/app-shop.js — تبويب المشتريات
 gardens/index.html — صفحة فرع الجاردنز
 gardens/data.js    — أصناف الجاردنز وشيتاتها (عدّل هنا فقط)

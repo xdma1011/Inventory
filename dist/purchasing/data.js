@@ -4,6 +4,9 @@
 
 // plateGrams = غرامات الصنف بصحن أم علي الواحد (حسب مدير المطعم) — الحسبة: صحون اليوم × غرامات الصحن × 30 يوم
 
+// buy = كم تشتري لما ينزل الصنف عن حده (لمربعات الموردين): add كمية ثابتة، upTo كمّل لهالكمية، pack كراتين بهالحجم. بدونها: بيرجّعك للحد
+// (نفس أرقام RESTOCK بـ shared/app-shop.js — عدّل المكانين)
+
 // ─── رسائل الطلبيات الجاهزة للنسخ (واتساب) ───
 // target = عدد الكراتين اللي بدنا نوصلها، perCarton = عدد الحبات بالكرتونة الوحدة
 // الرقم {n} بالنص بيتعبى تلقائياً = target − الكراتين الموجودة (مقرّب)، والسطر اللي ما بده شي بينحذف
@@ -18,9 +21,33 @@ function ahramOrder(branchLabel, lines, invoiceName = 'مطعم السيد كش�
         header: `السلام عليكم\nيعطيك العافية\nطلبية ${branchLabel}\n\nالفاتورة باسم :\n${invoiceName}`,
         footer: 'ارسل لي الفاتورة مشان احاسبك كليك واحولك مباشرة',
         waNumber: '962790466909', // واتساب مصنع الأهرام — زر الإرسال المباشر
+        waLabel: 'مصنع الأهرام', sendLabel: 'إرسال للأهرام',
+        cliq: { alias: 'ALAHRAM95' },
         lines
     };
 }
+
+// ─── صحون أم علي والبشاميل (معتز غنيم) ───
+// الطلبية ثابتة (الكمية المعتادة)، وبتتفعّل لما ينزل واحد من أصناف watch عن حده الأدنى
+const MOTAZ_ORDER = {
+    title: '🍽️ طلبية صحون أم علي والبشاميل',
+    watch: ['sk-0091', 'sk-0092'],
+    waNumber: '962797921761', waLabel: 'معتز غنيم', sendLabel: 'إرسال لمعتز',
+    cliq: { alias: 'Alhadafrz', bank: 'البنك العربي' },
+    message: `السلام عليكم
+كيف حالك أخ معتز؟
+إن شاء الله أمورك تمام، شو الأخبار؟
+
+بدي أوصيك على:
+• 5 كراتين صحون دائري RC18 مع الأغطية
+• كرتونة ألمنيوم مربع SRZ 15 مع الأغطية
+
+وابعثلي الفاتورة لو سمحت، مشان أحوّلك على الكليك:
+Alhadafrz
+البنك العربي
+
+يعطيك العافية`
+};
 
 const PURCHASING_BRANCHES = {
     gardens: {
@@ -35,11 +62,11 @@ const PURCHASING_BRANCHES = {
             { sku: 'sk-0063', name: 'جوز هند', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 10 },
             { sku: 'sk-0064', name: 'لوز', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 8 },
             { sku: 'sk-0065', name: 'كاجو', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 7 },
-            { sku: 'sk-0066', name: 'فستق حلبي', unit: 'G', min: 500, supplier: 'الشعب', location: '' },
-            { sku: 'sk-0067', name: 'صنوبر', unit: 'G', min: 750, supplier: 'الشعب', location: '' },
+            { sku: 'sk-0066', name: 'فستق حلبي', unit: 'G', min: 500, buy: { add: 500 }, supplier: 'الشعب', location: '' },
+            { sku: 'sk-0067', name: 'صنوبر', unit: 'G', min: 750, buy: { add: 1000 }, supplier: 'الشعب', location: '' },
             { sku: 'sk-0071', name: 'لحمة مفرومة', unit: 'G', min: 24000, supplier: 'الصاحب', location: 'ام نوارة' },
-            { sku: 'sk-0073', name: 'بصل حب', unit: 'G', min: 10000, supplier: 'العورتاني', location: 'جمب الدار' },
-            { sku: 'sk-0075', name: 'كرفس', unit: 'G', min: 4000, supplier: 'سوق مركزي', location: 'سوق مركزي' },
+            { sku: 'sk-0073', name: 'بصل حب', unit: 'G', min: 10000, buy: { upTo: 20000 }, supplier: 'العورتاني', location: 'جمب الدار' },
+            { sku: 'sk-0075', name: 'كرفس', unit: 'G', min: 4000, buy: { upTo: 10000 }, supplier: 'سوق مركزي', location: 'سوق مركزي' },
             { sku: 'sk-0091', name: 'صحن ام علي فاضي', unit: 'PC', min: null, supplier: 'RZ', location: 'توصيل' },
             { sku: 'sk-0092', name: 'صحن بشاميل فاضي', unit: 'PC', min: null, supplier: 'RZ', location: 'توصيل' },
             { sku: 'sk-0097', name: 'علبة الشطة والدقة ارنون', unit: 'PC', min: 6000, supplier: 'الأهرام', location: 'توصيل' },
@@ -77,8 +104,9 @@ const PURCHASING_BRANCHES = {
         items: [
             { sku: 'sk-0042', name: 'صحن كشري - طبق', unit: 'PC', min: 4500, supplier: '', location: '' },
             { sku: 'sk-0095', name: 'اغطية صحن كشري', unit: 'PC', min: 5400, supplier: '', location: '' },
-            { sku: 'sk-0091', name: 'صحن ام علي', unit: 'PC', min: 500, supplier: '', location: '' },
-            { sku: 'sk-0092', name: 'صحن بشاميل - صحن باشميل', unit: 'PC', min: 1000, supplier: '', location: '' }
-        ]
+            { sku: 'sk-0091', name: 'صحن ام علي', unit: 'PC', min: 500, buy: { pack: 1000 }, supplier: 'معتز غنيم', location: 'توصيل' },
+            { sku: 'sk-0092', name: 'صحن بشاميل - صحن باشميل', unit: 'PC', min: 1000, buy: { pack: 500 }, supplier: 'معتز غنيم', location: 'توصيل' }
+        ],
+        orders: [MOTAZ_ORDER]
     }
 };

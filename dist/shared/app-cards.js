@@ -103,25 +103,15 @@
             if (f === 'left') for (let i = 0; i < idx; i++) if (passesCardFilter(i, f)) return i; // اللي تخطّاهم بالأول
             return null;
         }
-        function goCard(dir, withPad) {
+        function goCard(dir) {
             const next = cardIdx === null ? null : cardNeighbor(cardIdx, dir);
             if (next === null) {
                 closePad();
                 showToast(dir < 0 ? 'هاد أول صنف' : cardFilter === 'left' ? '🎉 ما ضل أصناف بدها عد' : 'هاد آخر صنف', 'success');
                 return;
             }
-            if (!withPad) closePad();
-            openItemCard(next, !!withPad);
-            const a = document.activeElement;
-            if (withPad && !(a && a.id && a.id.startsWith('cinput'))) closePad(); // كل خاناته مقفلة
-        }
-        // «الصنف التالي» على اللوحة: بيعتمد الخانة وبيفتح أول خانة فاضية بالصنف اللي بعده
-        function padNextItem() {
-            const m = opBarTarget && opBarTarget.id.match(/^cinput(\d+)-(\d+)$/);
-            if (!m) return;
-            const src = document.getElementById(`input${m[1]}-${m[2]}`);
-            if (cellHasValue(src)) lockInput(src);
-            goCard(1, true);
+            closePad();
+            openItemCard(next);
         }
         // كبسة وحدة على خانة مقفلة: بنحكيله كيف تنفتح بدل ما يبين إنها معلّقة
         document.addEventListener('click', e => {
@@ -693,7 +683,6 @@
             clearTimeout(extrasSyncTimer);
             extrasSyncTimer = setTimeout(() => syncWithCloud(true, true), 4000);
         }
-        window.addEventListener('online', () => { if (extrasPending) scheduleExtrasSync(); });
         const payloadObj = p => { try { return (typeof p === 'string' ? JSON.parse(p) : p) || {}; } catch (e) { return {}; } };
         function withExtras(payload) {
             return Object.keys(itemExtras).length ? Object.assign({}, payloadObj(payload), { extras: itemExtras }) : payload;
@@ -701,6 +690,14 @@
         function withoutExtras(payload) {
             const p = Object.assign({}, payloadObj(payload));
             delete p.extras;
+            delete p.done;
+            delete p.batchFactors;
+            return p;
+        }
+        // نسخة السحابة: الجرد + وقت الإنهاء + معاملات الباتش، عشان النواتج تطلع نفسها عند السوبر فايزر
+        function cloudPayload(payload) {
+            const p = Object.assign({}, payloadObj(withExtras(payload)), { batchFactors });
+            if (getDone()) p.done = getDone(); else delete p.done;
             return p;
         }
         function mergeCloudExtras(payload) {

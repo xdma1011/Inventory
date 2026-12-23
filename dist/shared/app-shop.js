@@ -216,6 +216,21 @@
             return { qtyTxt: `+ ${fmt(Math.ceil(min - q))} ${it.unit}`, sub: `ليرجع فوق الحد (${fmt(min)})` };
         }
 
+        // ─── مربعات الموردين (../shared/supplier-popup.js) — نفس حسبة «لازم تشتري» ───
+        let belowNow = [];
+        function supplierData(s) {
+            const all = CATALOG.filter(c => s.skus.includes(c[0]));
+            if (!all.length) return null;
+            const buy = belowNow.filter(r => s.skus.includes(r.sku));
+            const old = buy.filter(r => !r.live).map(r => r.name), none = all.map(c => c[1]).filter(n => noStock.includes(n));
+            const grams = t => { const m = /^([\d,]+) جم$/.exec(t); return m ? supplierQty(+m[1].replace(/,/g, ""), "جم") : t; };
+            return {
+                rows: buy.map(r => ({ name: r.name, have: supplierQty(r.qty, r.unit), buy: grams(r.plan.qtyTxt.replace(/^\+\s*/, "")) })),
+                note: !hasLive ? "ارفع ملف النظام أول — الأرقام مش من مخزونك اليوم" : none.length ? `مش بالملف: ${none.join("، ")}` : old.length ? `رقمهم قديم، مش بالملف: ${old.join("، ")}` : "",
+                empty: none.length ? "ناقص رصيد" : all.every(c => isPaused(c[0])) ? "من المركزي" : "ما بدك شي ✓"
+            };
+        }
+
         function makeLockable(inp) {
             // فاضية أو صفر: مفتوحة على طول. فيها رقم: دبل كليك للتعديل
             const lock = () => { const on = VIEW_ONLY || cellHasValue(inp); inp.readOnly = on; inp.classList.toggle("locked", on); inp.title = on ? "انقر مرتين للتعديل" : ""; };
@@ -282,6 +297,8 @@
             });
             const CAT_LABELS = [["nuts", "🥜 مكسرات"], ["veg", "🥕 خضروات"], ["meat", "🥩 لحوم"], ["dish", "🍽️ أطباق وصحون"], ["pack", "📦 تعبئة وبلاستيك"], ["other", "🧺 أخرى"]];
             below.push(...belowFromTable());
+            belowNow = below;
+            renderSupplierTiles(document.getElementById("supplierTiles"), supplierData);
             const nc = document.getElementById("needCount");
             if (nc) nc.textContent = below.length ? below.length + " صنف" : "";
             const bySection = CAT_LABELS.map(([cid, lbl]) => [lbl, below.filter(r => r.cat === cid).sort((x, y) => y.urgency - x.urgency)]).filter(s => s[1].length);

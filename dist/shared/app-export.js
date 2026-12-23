@@ -128,7 +128,7 @@
                 const el = document.getElementById(`${idp}-${index}`);
                 if (!el) return;
                 if (item.isFixed) { el.disabled = true; return; }
-                el.disabled = !!bf;
+                el.disabled = VIEW_ONLY || !!bf;
                 el.title = bf ? 'معطَّل — معامل الباتش هو المعتمد لهذا الصنف' : '';
             });
         }

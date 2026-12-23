@@ -5,14 +5,15 @@
     const CSS = `
     .wa-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 3300; align-items: center; justify-content: center; padding: 16px; }
     .wa-overlay.show { display: flex; }
-    .wa-box { background: #fff; color: #212121; border-radius: 16px; padding: 18px; width: 100%; max-width: 380px; box-shadow: 0 20px 50px rgba(0,0,0,.35); font-family: 'Cairo','Segoe UI',Tahoma,sans-serif; direction: rtl; }
-    .wa-title { font-size: 16px; font-weight: 900; color: #1b5e20; margin-bottom: 4px; }
-    .wa-sub { font-size: 12.5px; color: #607d8b; margin-bottom: 12px; }
-    .wa-box input { width: 100%; box-sizing: border-box; font-size: 22px; font-weight: 800; padding: 10px 12px; border: 2px solid #2e7d32; border-radius: 12px; direction: ltr; text-align: left; font-family: inherit; }
-    .wa-err { min-height: 18px; font-size: 12.5px; color: #c62828; margin-top: 6px; }
+    .wa-box { background: var(--surface); color: var(--ink); border-radius: 16px; padding: 16px; width: 100%; max-width: 460px; max-height: 94vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,.35); font-family: var(--font); direction: rtl; }
+    .wa-title { font-size: 16px; font-weight: 800; color: var(--ink); margin-bottom: 4px; }
+    .wa-sub { font-size: 12.5px; color: var(--muted); margin: 8px 0 4px; }
+    .wa-box input { width: 100%; box-sizing: border-box; font-size: 18px; font-weight: 800; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); direction: ltr; text-align: left; font-family: inherit; }
+    .wa-box textarea { width: 100%; box-sizing: border-box; height: 38vh; min-height: 130px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface-2); color: var(--ink); font: 500 15px/1.7 var(--font); resize: vertical; }
+    .wa-err { min-height: 18px; font-size: 12.5px; color: var(--neg); margin-top: 6px; }
     .wa-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-    .wa-row button { flex: 1 1 0; min-width: 120px; border: 1px solid #cfd8dc; background: #fff; color: #37474f; border-radius: 12px; padding: 10px; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
-    .wa-row button.wa-primary { background: #25d366; border-color: #25d366; color: #fff; font-size: 15px; }
+    .wa-row button { flex: 1 1 0; min-width: 120px; min-height: 46px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 10px; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    .wa-row button.wa-primary { background: #14713a; border-color: #14713a; color: #fff; font-size: 15px; }
     .wa-row button.wa-reset { flex: 0 0 auto; min-width: 0; }`;
 
     // 07XXXXXXXX / +962 / 00962 / مسافات وشرطات → 9627XXXXXXXX
@@ -34,7 +35,9 @@
         el.className = 'wa-overlay';
         el.innerHTML = `<div class="wa-box">
             <div class="wa-title" id="waTitle"></div>
-            <div class="wa-sub">بتقدر تعدّل الرقم قبل الإرسال</div>
+            <label class="wa-sub" for="waTextInput" style="display:block">الرسالة — بتقدر تعدّلها قبل الإرسال</label>
+            <textarea id="waTextInput" dir="rtl"></textarea>
+            <label class="wa-sub" for="waNumberInput" style="display:block">الرقم</label>
             <input type="tel" id="waNumberInput" autocomplete="tel" inputmode="tel">
             <div class="wa-err" id="waErr"></div>
             <div class="wa-row">
@@ -66,7 +69,7 @@
     const err = t => { el.querySelector('#waErr').textContent = t; };
     function close() { el.classList.remove('show'); state = null; }
     function openWa(number) {
-        const url = `https://wa.me/${number}?text=${encodeURIComponent(state.text)}`;
+        const url = `https://wa.me/${number}?text=${encodeURIComponent(el.querySelector('#waTextInput').value)}`;
         close();
         // تبويب جديد دايماً — صفحة الجرد ما بتنتقل من مكانها
         const a = document.createElement('a');
@@ -86,8 +89,11 @@
         el.querySelector('#waTitle').textContent = `💬 إرسال واتساب${label ? ' — ' + label : ''}`;
         el.querySelector('#waContactsBtn').style.display = canPickContacts() ? '' : 'none';
         input().value = toLocal(defNumber);
+        const box = el.querySelector('#waTextInput');
+        box.value = text;
         err('');
         el.classList.add('show');
+        box.scrollTop = 0;
     };
     window.normalizeWaNumber = normalize;
 })();

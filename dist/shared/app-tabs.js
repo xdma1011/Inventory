@@ -1,25 +1,8 @@
-// الوضع الليلي والتنقل بين التبويبات — جزء من منطق الجرد، وبيتحمّل بعد app.js بالترتيب المكتوب بـ template.html
-        // ═══════════ 🌙 الوضع الليلي ═══════════
-        const DARK_LS = 'darkMode_v1';
-        function toggleDarkMode() {
-            const on = document.body.classList.toggle('dark');
-            const b = document.getElementById('darkModeBtn');
-            if (b) b.textContent = on ? '\u2600\uFE0F الوضع النهاري' : '\uD83C\uDF19 الوضع الليلي';
-            try { localStorage.setItem(DARK_LS, on ? '1' : '0'); } catch (e) {}
-        }
-        function applyDarkMode() {
-            if (localStorage.getItem(DARK_LS) === '1') {
-                document.body.classList.add('dark');
-                const b = document.getElementById('darkModeBtn');
-                if (b) b.textContent = '\u2600\uFE0F الوضع النهاري';
-            }
-        }
-
+// التنقل بين التبويبات — جزء من منطق الجرد، وبيتحمّل بعد app.js بالترتيب المكتوب بـ template.html
         // ═══════════ إقلاع الميزات الجديدة ═══════════
         document.addEventListener('DOMContentLoaded', () => {
             renderCsvBar();
             applyIngredientsBtn();
-            applyDarkMode();
             // تركيز البحث تلقائياً عند الفتح
             setTimeout(() => { const si = document.getElementById('searchInput'); if (si && document.querySelector('.container') && document.querySelector('.container').style.display !== 'none' && isDesktopPointer()) si.focus(); }, 400); // على الموبايل كان يفتح الكيبورد لحاله
         });
@@ -139,7 +122,6 @@
                 b.addEventListener('touchstart', ev => ev.preventDefault(), { passive: false });
                 const handler = () => {
                     if (b.dataset.op === 'done') { commitCell(opBarTarget); }
-                    else if (b.dataset.op === 'next') padNextItem();
                     else if (b.classList.contains('op-nav')) goToGroupCell({ goPkg: 1, goUnit: 5, goCarton: CARTON_K }[b.dataset.op]);
                     else if (b.dataset.op === 'search') {
                         // الخانة فارغة؟ لا تغلقها ولا تنتقل — ابقَ مكانك

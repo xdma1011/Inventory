@@ -27,16 +27,21 @@
         function syncErrorText(e) {
             const msg = String((e && e.message) || e || '');
             const safe = '\n\nشغلك محفوظ على هالجهاز وما راح منه شي.';
-            if (!navigator.onLine) return 'ما في إنترنت على الجهاز — شغّله وجرّب Sync مرة ثانية.' + safe;
+            if (!navigator.onLine) return 'ما في إنترنت على الجهاز — شغّله وجرّب مرة ثانية.' + safe;
             if (/fetch|network|load failed/i.test(msg))
                 return 'سيرفر المزامنة (Supabase) مش راد.\nإذا الإنترنت عندك شغّال، فغالباً المشروع موقوف أو محذوف: ادخل supabase.com/dashboard وشغّله (Restore).' + safe;
             return 'سيرفر المزامنة رفض الطلب:\n' + msg + safe;
         }
         // quiet = مزامنة بعد تعديل تعليق أو وزن علبة: بدون رسالة «في نسخة أحدث»
-        async function syncWithCloud(auto, quiet) {
+        // askOnly = من كبسة «🔄 تحديث»: إذا السحابة أحدث وقال «إلغاء»، ما بيتغيّر شي بأي طرف
+        // بترجّع: 'pushed' (نسخة هالجهاز وصلت)، 'pulled'، 'skipped' (السحابة أحدث وما لمسناها)، 'failed'
+        let syncRunning = false;
+        async function syncWithCloud(auto, quiet, askOnly) {
             if (VIEW_ONLY) { if (!auto) showToast('الصفحة بوضع عرض فقط — المزامنة مقفولة', 'warning'); return; } // وضع عرض فقط — ممنوع أي رفع أو سحب مزامنة إطلاقاً
             const btn = document.getElementById('syncBtn');
-            if (!supabaseClient) { if (!auto) showToast('تعذر تحميل مكتبة المزامنة', 'error'); return; }
+            if (!supabaseClient) { if (!auto) showToast('ما في اتصال بالسحابة — تأكد من النت وافتح الصفحة من جديد', 'error'); return 'failed'; }
+            while (syncRunning) await new Promise(r => setTimeout(r, 200)); // وحدة وحدة، عشان ما تكتب مزامنة فوق الثانية
+            syncRunning = true;
             if (btn && !auto) { btn.disabled = true; btn.textContent = '🔄 جاري...'; }
             try {
                 // نحدّث آخر حفظ بس لو أصلاً في بيانات محفوظة على هالجهاز من قبل — جهاز جديد بدون أي حفظ سابق
@@ -83,16 +88,18 @@
                     } else if (auto) {
                         // وضع تلقائي وفي بيانات محلية حقيقية أصلاً على هالجهاز: ممنوع نلمسها — بس ننبّه بهدوء
                         skipPush = true;
-                        if (!quiet) showToast('⚠️ في نسخة أحدث بالسحابة لهالفرع — اضغط Sync يدوياً من الأدوات لو بدك تحمّلها', 'warning');
+                        if (!quiet) showToast('⚠️ في نسخة أحدث بالسحابة لهالفرع — اكبس «🔄 تحديث» لو بدك تحمّلها', 'warning');
                     } else {
                         const cloudWhen = new Date(cloudStamp).toLocaleString('ar-EG-u-nu-latn');
-                        const pullDown = confirm(`في نسخة أحدث محفوظة بالسحابة (${cloudWhen}).\nموافق = نحمّلها بدل الجرد الحالي على هالجهاز.\nإلغاء = نرفع نسخة هالجهاز فوقها بالسحابة.`);
+                        const pullDown = confirm(`في نسخة أحدث محفوظة بالسحابة (${cloudWhen}).\nموافق = نحمّلها بدل الجرد الحالي على هالجهاز.\nإلغاء = ${askOnly ? 'ما بيتغيّر شي.' : 'نرفع نسخة هالجهاز فوقها بالسحابة.'}`);
                         if (pullDown) {
                             localStorage.setItem(window.LS_KEY, JSON.stringify(withoutExtras(cloudRow.payload)));
                             loadSavedData();
                             refreshOpenCard();
                             finalPayload = cloudRow.payload;
                             pulled = true;
+                        } else if (askOnly) {
+                            skipPush = true;
                         } else {
                             // اختار نسخة هالجهاز: نختمها بوقت الآن عشان تضل هي الأحدث عند باقي الأجهزة
                             finalPayload = Object.assign({}, localPayload, { timestamp: new Date().toISOString() });
@@ -108,30 +115,43 @@
                     .from(SUPABASE_TABLE)
                     .upsert({
                         branch_id: window.BRANCH_ID || 'gardens',
-                        payload: withExtras(skipPush ? (cloudRow ? cloudRow.payload : finalPayload) : finalPayload),
+                        payload: skipPush || pulled ? withExtras(cloudRow.payload) : cloudPayload(finalPayload),
                         history: mergedHistory,
                         updated_at: skipPush ? (cloudRow ? cloudRow.updated_at : new Date().toISOString()) : (pulled ? cloudRow.updated_at : new Date().toISOString())
                     });
                 if (upErr) throw upErr;
                 markSyncState(true);
+                if (pulled) setDone(payloadObj(cloudRow.payload).done);
 
                 loadPreviousSnapshot();
                 inventoryData.forEach((_, i) => calculateRow(i));
                 renderHistoryTab();
-                if (!auto) showToast('تمت المزامنة (الجرد الحالي + الأرشيف) ✓', 'success');
+                if (!auto) showToast(askOnly && skipPush ? 'ما تغيّر شي' : pulled ? 'تم التحديث من السحابة ✓' : 'تم التحديث ✓ شغلك وصل للسحابة', 'success');
                 else if (pulled) showToast('في تحديث أحدث — تم تحميله من السحابة ✓', 'success');
+                return skipPush ? 'skipped' : pulled ? 'pulled' : 'pushed';
             } catch (e) {
                 console.error('Sync failed', e);
                 if (Object.keys(itemExtras).length) extrasPending = true; // بتنرفع أول ما يرجع النت
                 markSyncState(false);
                 if (!auto) alert(syncErrorText(e));
+                return 'failed';
             } finally {
-                if (btn && !auto) { btn.disabled = false; btn.textContent = '🔄 Sync'; }
+                syncRunning = false;
+                if (btn && !auto) { btn.disabled = false; btn.textContent = '🔄 مزامنة'; }
             }
         }
 
         // يجيب آخر نسخة موجودة بالسحابة (آخر مزامنة) ويستبدل فيها الجرد الحالي على هالجهاز بالكامل —
         // بغض النظر عن التاريخ (Override صريح)، بعد تأكيد المستخدم لأنه إجراء غير قابل للتراجع
+        function clearCountInputs() {
+            inventoryData.forEach((_, i) => {
+                INPUT_NAMES.forEach(n => {
+                    const el = document.getElementById(`${n}-${i}`);
+                    if (el) { el.value = ''; el.title = ''; el.readOnly = VIEW_ONLY; el.classList.remove('cell-locked'); }
+                });
+                tareUse[i] = [];
+            });
+        }
         async function forcePullFromCloud() {
             if (VIEW_ONLY) { showToast('الصفحة بوضع عرض فقط — افتح التعديل أول عشان تسترجع من السحابة', 'warning'); return; }
             if (!supabaseClient) { showToast('تعذر تحميل مكتبة المزامنة', 'error'); return; }
@@ -149,13 +169,7 @@
                 if (!cp || !cp.data) { showToast('النسخة بالسحابة فاضية أو تالفة — ما تغيّر شي', 'error'); return; }
 
                 // نفضّي الجدول أول: الأصناف اللي مش موجودة بنسخة السحابة كانت تضل بقيمها القديمة، فيبين إنه الاسترجاع ما اشتغل
-                inventoryData.forEach((_, i) => {
-                    INPUT_NAMES.forEach(n => {
-                        const el = document.getElementById(`${n}-${i}`);
-                        if (el) { el.value = ''; el.title = ''; el.readOnly = false; el.classList.remove('cell-locked'); }
-                    });
-                    tareUse[i] = [];
-                });
+                clearCountInputs();
                 mergeCloudExtras(cp);
                 systemData = cp.systemData || {};
                 localStorage.setItem(window.LS_KEY, JSON.stringify(withoutExtras(cp)));
@@ -168,6 +182,7 @@
                     });
                 });
                 if (cloudRow.history) saveInventoryHistory(cloudRow.history);
+                setDone(cp.done);
                 loadPreviousSnapshot();
                 inventoryData.forEach((_, i) => calculateRow(i));
                 refreshOpenCard();
@@ -275,6 +290,7 @@
                 unlockEmptyCells(i);
             });
             localStorage.removeItem(window.LS_KEY);
+            setDone(null);
             refreshOpenCard();
         }
         function clearAllData() {
@@ -303,6 +319,7 @@
         }
 
         function loadInventoryHistory() {
+            if (viewerHistory) return pruneHistory(viewerHistory); // السوبر فايزر: أرشيف السحابة
             try { return pruneHistory(JSON.parse(localStorage.getItem(HISTORY_LS_KEY)) || []); }
             catch (e) { return []; }
         }
@@ -635,8 +652,9 @@
         // (نفس مسار المزامنة التلقائية الآمن: بترفع بس، ما بتمسح ولا تستبدل شي محلي أبداً)
         let syncCheckpointCount = 0;
         const SYNC_EVERY_N_SAVES = 20;
+        let idleSyncTimer = null;
         function triggerAutoSave() {
-            if (loadingData) return;
+            if (loadingData || VIEW_ONLY) return;
             // الحفظ على الجهاز فوري: أول ما تخلص الحركة نفسها (ومرة وحدة لو الحركة لمست أكثر من صف)
             saveDirty = true;
             if (!saveQueued) { saveQueued = true; queueMicrotask(() => { saveQueued = false; flushSave(); }); }
@@ -648,6 +666,9 @@
                     if (typeof syncWithCloud === 'function') syncWithCloud(true);
                 }
             }, 2000);
+            // وقفت الإدخال نص دقيقة: ارفع الموجود، عشان السوبر فايزر يضل شايف آخر شي
+            clearTimeout(idleSyncTimer);
+            idleSyncTimer = setTimeout(() => syncWithCloud(true, true), 30000);
         }
         function lockInput(input) {
             // القفل فقط إذا فيها قيمة (غير فارغة وغير صفر) — ثم الإغلاق

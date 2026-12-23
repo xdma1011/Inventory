@@ -43,3 +43,10 @@ body.dark {
     --warn-soft: #3f2d14;
     --shadow: none;
 }
+
+/* كبسة الثيم (نهاري/ليلي) — نفسها بكل الصفحات */
+.theme-toggle { min-height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: 700 13px var(--font); white-space: nowrap; cursor: pointer; }
+.theme-toggle:hover { border-color: var(--primary); }
+.theme-toggle:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.more-menu .theme-toggle { border: 0; background: transparent; }
+.top-links { flex-shrink: 0; white-space: nowrap; display: flex; align-items: center; gap: 10px; }

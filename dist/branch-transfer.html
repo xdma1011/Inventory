@@ -789,10 +789,11 @@
   </style>
 </head>
 <body>
-<script>try { if (localStorage.getItem('darkMode_v1') === '1') document.body.classList.add('dark'); } catch (e) {}</script>
+<script src="shared/theme-toggle.js"></script>
+<script src="shared/pwa.js"></script>
   <!-- Header -->
   <div class="header">
-    <a class="eyebrow" href="index.html" style="text-decoration:none">→ رجوع للرئيسية</a>
+    <div style="display:flex;align-items:center;justify-content:space-between"><a class="eyebrow" href="index.html" style="text-decoration:none">→ رجوع للرئيسية</a><button type="button" class="theme-toggle">🌙 ليلي</button></div>
     <h1>
       <span class="tag-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>
       <span>نقل المخزون بين الفروع</span>

@@ -264,6 +264,7 @@ function render() {
         list.innerHTML = sections.join('');
     }
 
+    renderSupplierTiles(document.getElementById('supplierTiles'), s => supplierData(s, branch, qty));
     renderOrders();
     renderOmali(branch, qty);
 
@@ -283,19 +284,57 @@ function render() {
         (uploadedCount ? ` — آخر ملف محمّل: ${uploadedCount} صنف` : ' — لسا ما انرفع ملف');
 }
 
-// ─── طلبيات جاهزة للنسخ (مصنع الأهرام) ───
+// ─── مربعات الموردين (../shared/supplier-popup.js): عندك كذا — اشتري كذا ───
+function supplierData(s, branch, qty) {
+    const items = branch.items.filter(it => s.skus.includes(it.sku));
+    if (!items.length) return null;
+    if (!Object.keys(qty).length) return { rows: [], note: '', empty: 'ارفع الملف أول' };
+    const lines = (branch.orders || []).flatMap(o => o.lines || []);
+    const rows = [], none = [];
+    items.forEach(it => {
+        const q = qty[it.sku.toLowerCase()], month = it.plateGrams != null ? omPlates * OM_MONTH_DAYS * it.plateGrams : null;
+        if (month === null && it.min == null) return;
+        if (q === undefined) { none.push(it.name); return; }
+        const limit = month !== null ? month : it.min, have = Math.max(0, q);
+        if (have >= limit) return;
+        const unit = unitLabel(it.unit), line = lines.find(l => l.sku === it.sku), b = it.buy || {};
+        const buy = line ? cartonsTxt(Math.max(1, Math.round(line.target - have / line.perCarton))) // نفس حسبة رسالة الأهرام
+            : b.pack ? cartonsTxt(Math.ceil((limit - have) / b.pack))
+            : supplierQty(b.add || (b.upTo || limit) - have, unit);
+        rows.push({ name: it.name, have: supplierQty(q, unit), buy });
+    });
+    const t = uploadedAt(activeBranch);
+    return {
+        rows,
+        note: none.length ? `مش بالملف: ${none.join('، ')}` : isStale(t) ? `الملف قديم: ${ageText(t)}` : '',
+        empty: none.length ? 'ناقص رصيد' : items.every(it => it.min == null && it.plateGrams == null) ? 'من المركزي' : 'ما بدك شي ✓'
+    };
+}
+
+// ─── طلبيات جاهزة (الأهرام، معتز) — بتتفعّل بس لما ينزل صنف من أصنافها عن حده الأدنى ───
 const cartonsTxt = n => n === 1 ? 'كرتونة وحدة' : n === 2 ? 'كرتونتين' : `${n} كراتين`;
 
-function buildOrder(order, qty) {
+function buildOrder(order, qty, branch) {
     const calc = [], blocks = [];
     let missing = false;
+    const minOf = sku => (branch.items.find(it => it.sku === sku) || {}).min;
+    const isLow = sku => { const q = qty[sku.toLowerCase()], min = minOf(sku); return q !== undefined && min != null && q < min; };
+    const low = (order.watch || order.lines.map(l => l.sku)).filter(isLow);
+    const lowTag = sku => isLow(sku) ? ' <span class="low">🔴 تحت الحد</span>' : '';
+    if (order.message) {
+        order.watch.forEach(sku => {
+            const it = branch.items.find(x => x.sku === sku), q = qty[sku.toLowerCase()];
+            calc.push(q === undefined ? `${it.name}: <b>ما في كمية بالملف</b>` : `${it.name}: عندك <b>${fmt(q)}</b> — الحد الأدنى ${fmt(it.min)}${lowTag(sku)}`);
+        });
+        return { calc, message: low.length ? order.message : '', missing, blocks };
+    }
     order.lines.forEach(l => {
         const q = qty[l.sku.toLowerCase()];
         if (q === undefined) { missing = true; calc.push(`${l.label}: <b>ما في كمية بالملف</b>`); return; }
         const have = Math.max(0, q) / l.perCarton;
         const n = Math.max(0, Math.round(l.target - have));
-        calc.push(`${l.label}: عندك <b>${fmt(have)}</b> كرتونة — الهدف ${l.target} → اطلب <b>${n}</b>`);
-        if (n > 0) blocks.push(l.text.replace('{n}', cartonsTxt(n)));
+        calc.push(`${l.label}: عندك <b>${fmt(have)}</b> كرتونة — الهدف ${l.target} → اطلب <b>${n}</b>${lowTag(l.sku)}`);
+        if (n > 0 && low.length) blocks.push(l.text.replace('{n}', cartonsTxt(n)));
     });
     const message = blocks.length
         ? `${order.header}\n\n\n${blocks.join('\n----------\n\n')}\n\n${order.footer}`
@@ -317,19 +356,20 @@ function renderOrders() {
         return;
     }
     box.innerHTML = branch.orders.map((o, i) => {
-        const r = buildOrder(o, qty);
+        const r = buildOrder(o, qty, branch);
         currentOrderMessages[i] = r.message;
         const body = r.message
             ? `<div class="order-preview">${escapeHtml(r.message)}</div>`
-            : `<div class="order-empty">✓ كل شي فوق الهدف — ما في داعي تطلب هلق</div>`;
+            : `<div class="order-empty">✓ كل شي فوق الحد الأدنى — الإرسال بيتفعّل لما ينزل صنف عن حده</div>`;
         return `<div class="panel order-panel">
             <div class="order-head"><h3>${o.title}</h3>
                 <span class="order-btns">
                     <button class="copy-btn" onclick="copyOrder(${i}, this)" ${r.message ? '' : 'disabled'}>📋 نسخ</button>
-                    ${o.waNumber ? `<button class="copy-btn wa-btn" onclick="sendOrderWA(${i})" ${r.message ? '' : 'disabled'}>💬 إرسال للأهرام</button>` : ''}
+                    ${o.waNumber ? `<button class="copy-btn wa-btn" onclick="sendOrderWA(${i})" ${r.message ? '' : 'disabled'}>💬 ${o.sendLabel}</button>` : ''}
                 </span></div>
             <div class="order-calc">${r.calc.join('<br>')}</div>
             ${body}
+            ${o.cliq ? `<div class="order-cliq">💳 كليك: <b dir="ltr">${o.cliq.alias}</b>${o.cliq.bank ? ' — ' + o.cliq.bank : ''} <button class="copy-btn" onclick="copyText('${o.cliq.alias}', this)">نسخ</button></div>` : ''}
         </div>`;
     }).join('') + renderCombinedOrder();
 }
@@ -351,7 +391,7 @@ function renderCombinedOrder() {
         const qty = qtyByBranch[id] || {};
         const t = uploadedAt(id);
         if (!Object.keys(qty).length) { missingFile.push(b.label); status.push(`${b.icon} ${b.label}: <b>ما انرفع ملف</b>`); return; }
-        const r = buildOrder(o, qty);
+        const r = buildOrder(o, qty, b);
         const stale = isStale(t);
         if (stale) staleFile.push(b.label);
         status.push(`${b.icon} ${b.label}: ${r.blocks.length ? `<b>${r.blocks.length}</b> صنف بدهم طلب` : 'ما بدها شي'} — <span class="${stale ? 'stale' : ''}">ملف ${ageText(t)}${stale ? ' ⚠️ قديم' : ''}</span>`);
@@ -369,7 +409,7 @@ function renderCombinedOrder() {
         : staleFile.length
         ? `<div class="order-calc stale">⚠️ ملف ${staleFile.join(' و')} أقدم من ${MAX_FILE_AGE_DAYS} أيام (أو تاريخه مش محفوظ) — ارفعه من جديد من تابه، وبعدين ابعت</div>`
         : message ? `<div class="order-preview">${escapeHtml(message)}</div>`
-        : `<div class="order-empty">✓ الفرعين فوق الهدف — ما في داعي تطلب هلق</div>`;
+        : `<div class="order-empty">✓ الفرعين فوق الحد الأدنى — الإرسال بيتفعّل لما ينزل صنف عن حده</div>`;
     return `<div class="panel order-panel">
         <div class="order-head"><h3>🏭 طلبية الأهرام — الفرعين مع بعض</h3>
             <span class="order-btns">
@@ -408,11 +448,11 @@ function sendOrderWA(i) {
     const text = currentOrderMessages[i];
     const o = (PURCHASING_BRANCHES[activeBranch].orders || [])[i];
     if (!text || !o || !o.waNumber) return;
-    sendWhatsApp(text, o.waNumber, 'مصنع الأهرام');
+    sendWhatsApp(text, o.waNumber, o.waLabel);
 }
 
-function copyOrder(i, btn) {
-    const text = currentOrderMessages[i];
+function copyOrder(i, btn) { copyText(currentOrderMessages[i], btn); }
+function copyText(text, btn) {
     if (!text) return;
     const done = () => { const t = btn.textContent; btn.textContent = '✅ انسخت'; setTimeout(() => { btn.textContent = t; }, 1500); };
     const fallback = () => {

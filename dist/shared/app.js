@@ -28,7 +28,7 @@ const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
 (function applyViewOnlyMode() {
     if (!VIEW_ONLY) return;
     // أزرار/عناصر البحث والفلترة مسموحة — هي عرض بس ما بتعدّل ولا بترفع أي بيانات
-    const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
+    const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'waTextInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
     function lockNode(node) {
         if (!(node instanceof Element)) return;
         if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id)) {
@@ -605,6 +605,7 @@ function lockEditAgain() {
         // الانتقال لفرع تاني بكلمة السر — مشان ما ينكبس بالغلط ويكمّل الجرد على الفرع الغلط
         let pendingNavHref = '';
         function confirmBranchNav(a) {
+            if (VIEW_ONLY) { location.href = a.href; return; } // عرض بس: ما في جرد يروح عالفرع الغلط
             pendingPasswordAction = 'nav';
             pendingNavHref = a.href;
             document.getElementById('pwTitle').textContent = '🔐 الانتقال إلى ' + a.textContent.trim();
@@ -802,7 +803,7 @@ function lockEditAgain() {
             if (el) el.textContent = ok ? 'محفوظ ' + new Date().toLocaleTimeString('ar-EG-u-nu-latn') : 'ما انحفظ!';
         }
         function saveData(isAuto = false) {
-            if (importInProgress) return;
+            if (importInProgress || VIEW_ONLY) return; // عرض بس: المعروض نسخة السحابة، وما بتنكتب فوق جرد هالجهاز
             const data = {};
             inventoryData.forEach((item, i) => {
                 const key = item.sku + '||' + item.name; // double-key: sku+name avoids duplicate-SKU collision
@@ -844,9 +845,9 @@ function lockEditAgain() {
             showSaveState(true);
             if (!isAuto) showToast('تم حفظ البيانات بنجاح!', 'success');
         }
-        function loadSavedData() {
+        function loadSavedData(copy) { // copy = نسخة للعرض بس (السوبر فايزر) بدل المحفوظ على الجهاز
             // Try new SKU-keyed format first, fall back to old index format
-            const saved = localStorage.getItem(window.LS_KEY)
+            const saved = copy || localStorage.getItem(window.LS_KEY)
                 || null;
             if (!saved) return;
             loadingData = true;
@@ -908,10 +909,11 @@ function lockEditAgain() {
                     inventoryData.forEach((_, i) => updateDiff(i));
                     if (window.refreshShopTab) window.refreshShopTab();
                 }
-                showToast('تم تحميل البيانات المحفوظة', 'success');
+                if (!copy) showToast('تم تحميل البيانات المحفوظة', 'success');
             } catch (e) {
                 console.error(e);
                 // ما قدرنا نقرأ المحفوظ: نخلي منه نسخة قبل ما أي حفظ جديد يكتب فوقه
+                if (copy) { showToast('ما قدرت أقرأ نسخة السحابة', 'error'); return; }
                 try { localStorage.setItem(window.LS_KEY + '_unreadable', saved); } catch (err) {}
                 showToast('⚠️ ما قدرت أقرأ الجرد المحفوظ — خليت نسخة منه على الجهاز', 'error');
             } finally { loadingData = false; }

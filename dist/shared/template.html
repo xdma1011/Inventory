@@ -14,6 +14,8 @@
 </head>
 
 <body>
+    <script src="../shared/theme-toggle.js"></script>
+    <script src="../shared/pwa.js"></script>
     <!-- التبويبات الرئيسية -->
     <div class="main-tabs">
         <button class="mtab active" id="mtab-inv" onclick="switchMainTab('inv')">📋 الجرد</button>
@@ -38,7 +40,16 @@
                 <h1 id="brandTitle">🏪 الجاردنز</h1>
                 <div id="buildStamp" class="build-stamp"></div>
             </div>
-            <button type="button" class="view-only-badge" onclick="confirmUnlockEdit()">🔒 عرض فقط — اضغط لفتح التعديل</button>
+            <div class="header-btns">
+                <button type="button" class="update-btn" id="updateBtn" onclick="updateFromCloud()" title="هات آخر نسخة من السحابة">🔄 تحديث</button>
+                <button type="button" class="theme-toggle">🌙 ليلي</button>
+                <button type="button" class="view-only-badge" onclick="confirmUnlockEdit()" title="الصفحة عرض فقط">🔒 افتح التعديل</button>
+            </div>
+        </div>
+        <!-- حالة الجرد: بيشوفها السوبر فايزر بدون رسالة -->
+        <div class="count-status" id="countStatus" role="status">
+            <div><b id="csTitle"></b><small id="csNote"></small></div>
+            <button type="button" class="edit-only" id="doneBtn" onclick="toggleCountDone()">✅ خلص الجرد</button>
         </div>
 
         <!-- الكبسات الرئيسية -->
@@ -56,7 +67,6 @@
             <button class="btn" type="button" onclick="sendNegativesWhatsApp()">⚠️ السوالب للسوبر فايزر</button>
             <button class="btn edit-only" type="button" onclick="exportForFoodics()" title="ينزّل ملف CSV وملف Excel ويفتح صفحة الجرد بفوديكس">📦 الجرد لفودكس</button>
             <button class="btn edit-only" type="button" onclick="confirmNewInventory()">🆕 جرد جديد</button>
-            <button class="btn btn-wide edit-only" type="button" id="syncBtn" onclick="confirmSync()">🔄 مزامنة</button>
         </div>
 
         <!-- باقي الكبسات: مجموعات حسب الشغلة، ومخفية لحد ما تنفتح -->
@@ -69,6 +79,7 @@
                 <button class="btn" type="button" onclick="exportDiffPhoto('download')">🖼️ تنزيل صورة الفروقات</button>
                 <button class="btn" type="button" id="diffShareBtn" style="display:none" onclick="exportDiffPhoto('share')">📤 مشاركة الفروق</button>
                 <button class="btn" type="button" onclick="openOddModal()">🚩 أرقام غير منطقية</button>
+                <button class="btn edit-only" type="button" onclick="shareViewLink()">👁️ رابط السوبر فايزر</button>
             </div>
             <div class="tools-group tools-controls">
                 <h3>الباركود</h3>
@@ -85,6 +96,7 @@
             <div class="tools-group tools-controls">
                 <h3>النسخ الاحتياطي والنقل</h3>
                 <button class="btn" onclick="saveData()">💾 حفظ</button>
+                <button class="btn" type="button" id="syncBtn" onclick="confirmSync()">🔄 مزامنة</button>
                 <button class="btn" onclick="confirmForcePull()">⬇️ استرجاع آخر نسخة من السحابة</button>
                 <button class="btn" onclick="exportLsFile()">💾 تصدير ملف</button>
                 <button class="btn" onclick="importLsFile()">📂 استيراد ملف</button>
@@ -187,6 +199,7 @@
             </div>
         </div>
         <div class="wrap">
+            <div class="sup-tiles" id="supplierTiles"></div>
             <div class="buybox need">
                 <div class="bb-head"><h2>🚨 لازم تشتري — تحت الحد الأدنى</h2><span class="lbl" id="needCount"></span></div>
                 <div id="otherShopList"></div>
@@ -315,7 +328,6 @@
         <button type="button" data-op=")" class="op-sym">)</button>
         <div class="op-ends">
             <button type="button" data-op="done" class="op-done">✔ تم</button>
-            <button type="button" data-op="next" class="op-next">الصنف التالي ←</button>
         </div>
     </div>
 
@@ -558,7 +570,7 @@
         <button onclick="toggleMoreMenu(); switchMainTab('history')">📈 الجرودات السابقة</button>
         <button onclick="toggleMoreMenu(); exportLsFile()">💾 تصدير نسخة احتياطية</button>
         <button onclick="toggleMoreMenu(); importLsFile()">📂 استيراد نسخة</button>
-        <button onclick="toggleDarkMode()" id="darkModeBtn">🌙 الوضع الليلي</button>
+        <button type="button" class="theme-toggle">🌙 ليلي</button>
     </div>
 
     <!-- 🚩 الأرقام غير المنطقية -->
@@ -601,12 +613,14 @@
   <script src="../shared/wa-send.js"></script>
   <script src="../shared/app.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-sync.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
+  <script src="../shared/app-live.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-export.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-diff.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-pad.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-barcode.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-cards.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-tabs.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
+  <script src="../shared/supplier-popup.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-shop.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/transfer-tab.js"></script>
   <script src="../shared/version-stamp.js"></script>

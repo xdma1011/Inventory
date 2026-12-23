@@ -56,6 +56,9 @@
     .last-upload { font-size: 13px; color: var(--muted); margin-top: 10px; }
     .last-upload.stale { color: var(--warn); }
     .order-calc .stale { color: var(--warn); }
+    .order-calc .low { color: var(--neg); font-weight: 700; }
+    .order-cliq { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 14px; }
+    .order-cliq .copy-btn { margin-inline-start: auto; }
     .upload-btn {
         background: var(--surface-2);
         color: var(--ink);
@@ -122,7 +125,7 @@
     }
     .copy-btn:disabled { background: var(--surface-2); color: var(--muted); cursor: default; }
     .order-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-    .wa-btn { background: #1b8a3a; }
+    .wa-btn { background: #14713a; color: #fff; }
     .order-calc { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.8; }
     .order-calc b { color: var(--ink); }
     .order-preview {
@@ -168,12 +171,13 @@
 </style>
 </head>
 <body>
-<script>try { if (localStorage.getItem('darkMode_v1') === '1') document.body.classList.add('dark'); } catch (e) {}</script>
+<script src="../shared/theme-toggle.js"></script>
+<script src="../shared/pwa.js"></script>
 
 <div class="wrap">
     <div class="top-bar">
         <h1>🛒 صفحة المشتريات الموحدة</h1>
-        <a class="home-link" href="../index.html">🏠 الرئيسية</a>
+        <span class="top-links"><a class="home-link" href="../index.html">🏠 الرئيسية</a><button type="button" class="theme-toggle">🌙 ليلي</button></span>
     </div>
 
     <div class="branch-tabs" id="branchTabs"></div>
@@ -194,6 +198,8 @@
         <div class="branch-stats" id="branchStats"></div>
     </div>
 
+    <div class="sup-tiles" id="supplierTiles"></div>
+
     <div id="omaliBox"></div>
 
     <div id="ordersBox"></div>
@@ -205,7 +211,7 @@
     // دايماً آخر نسخة من الكود: رقم نسخة جديد كل فتحة (بدون كاش قديم)
     (function () {
         const V = Date.now();
-        ['../shared/wa-send.js', 'data.js', 'app.js', '../shared/version-stamp.js']
+        ['../shared/wa-send.js', '../shared/supplier-popup.js', 'data.js', 'app.js', '../shared/version-stamp.js']
             .forEach(src => document.write('<script src="' + src + '?v=' + V + '"><\/script>'));
     })();
 </script>
