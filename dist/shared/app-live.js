@@ -175,6 +175,7 @@
             batchFactors = Object.assign({}, batchDefaults, p.batchFactors);
             viewerHistory = history || viewerHistory || [];
             systemData = p.systemData || {};
+            sysMeta = Object.assign({}, p.negNames, sysMeta);
             loadSavedData(JSON.stringify(p));
             loadPreviousSnapshot();
             inventoryData.forEach((_, i) => {

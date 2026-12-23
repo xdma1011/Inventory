@@ -275,6 +275,7 @@
         }
         function openLsModal() { document.getElementById('lsModal').classList.add('show'); document.getElementById('lsPasteInput').value = ''; }
         function closeLsModal() { document.getElementById('lsModal').classList.remove('show'); }
+        // بيفضّي أرقام الجرد بس. إعدادات الأصناف بتضل: أوزان العلب، الكرتونة، التعليقات، الحد الأدنى، ومعامل الباتش
         function resetInventoryState() {
             inventoryData.forEach((_, i) => {
                 tareUse[i] = []; // الطرح لهالجرد بس — الأوزان والتعليقات نفسها بتضل محفوظة
@@ -283,16 +284,11 @@
                 document.getElementById(`secondOp-${i}`).value = inventoryData[i].secondOp;
                 document.getElementById(`secondVal-${i}`).value = inventoryData[i].secondVal;
                 INPUT_NAMES.forEach(n => { const el = document.getElementById(`${n}-${i}`); el.value = ''; el.readOnly = false; el.classList.remove('cell-locked'); });
-                minValues[i] = 0;
-                document.getElementById(`min-${i}`).value = '';
-                const csr = document.getElementById(`cartonsize-${i}`); if (csr) csr.value = cartonDefaultSize(inventoryData[i]);
+                const csr = document.getElementById(`cartonsize-${i}`), cs = csr ? parseFloat(csr.value) : NaN;
+                if (csr && (!(cs > 0) || (inventoryData[i].oldCartonSizes || []).includes(cs))) csr.value = cartonDefaultSize(inventoryData[i]);
                 calculateRow(i);
             });
-            batchFactors = Object.assign({}, batchDefaults);
-            saveBatchFactors();
-            inventoryData.forEach((item, i) => {
-                const bf = document.getElementById(`batchf-${i}`);
-                if (bf) bf.value = batchFactors[factorKey(i)] !== undefined ? batchFactors[factorKey(i)] : '';
+            inventoryData.forEach((_, i) => {
                 updateBatchDisplay(i);
                 unlockEmptyCells(i);
             });

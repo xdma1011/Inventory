@@ -42,13 +42,13 @@
         let invView = 'board';
         const boardOpen = {}; // أي قسم فتحه أو سكّره المستخدم بيضل على حاله مع كل تحديث
         function setInvView(v) {
-            invView = v === 'table' ? 'table' : 'board';
+            invView = v === 'table' || v === 'neg' ? v : 'board';
             if (!FORCE_VIEW_PARAM) try { localStorage.setItem(INV_VIEW_LS_KEY, invView); } catch (e) {}
             applyInvView();
         }
         function applyInvView() {
             document.querySelector('.container').dataset.view = invView;
-            [['segBoard', 'board'], ['segTable', 'table']].forEach(([id, v]) => {
+            [['segBoard', 'board'], ['segTable', 'table'], ['segNeg', 'neg']].forEach(([id, v]) => {
                 const b = document.getElementById(id);
                 b.classList.toggle('active', invView === v);
                 b.setAttribute('aria-pressed', String(invView === v));
@@ -65,7 +65,10 @@
         function openCardFromBoard(idx) { if (FORCE_VIEW_PARAM) return; switchMainTab('cards'); openItemCard(idx); }
         function renderDiffBoard() {
             const box = document.getElementById('diffBoard');
-            if (!box || invView !== 'board' || document.querySelector('.container').style.display === 'none') return;
+            if (!box) return;
+            updateMissingCount();
+            if (invView === 'table' || document.querySelector('.container').style.display === 'none') return;
+            if (invView === 'neg') { renderMissingEntries(box); return; }
             const d = collectDiffRows(true);
             if (!d) {
                 box.innerHTML = `<div class="db-empty"><b>ما في ملف نظام مرفوع</b><p>${VIEW_ONLY ? 'لما ينرفع الملف بتطلع الفروقات هون.' : 'اكبس «📤 ارفع ملف النظام» وبتطلع الفروقات هون.'}</p></div>`;
@@ -101,13 +104,50 @@
                     <button type="button" onclick="openOddModal()"><b>${collectOddRows().rows.length}</b><span>غير منطقي</span></button>
                 </div>${secs || `<div class="db-empty"><b>${q ? 'ما في نتائج' : 'ما في ولا فرق'}</b></div>`}
                 <p class="db-foot">الفرق = الجرد − النظام${d.noSys ? ` · ${d.noSys} صنف ما إله رصيد بالنظام` : ''}${FORCE_VIEW_PARAM ? '' : ' · اكبس على أي صنف لتفتح بطاقته'}</p>`;
+            bindBoardSections(box, q);
+        }
+        // ═══════════ ⚠️ «غير مدخل»: رصيد النظام بالسالب = فاتورة أو تحويل أو إنتاج ناسيينه ═══════════
+        function renderMissingEntries(box) {
+            const d = collectNegatives();
+            if (!d) {
+                box.innerHTML = `<div class="db-empty"><b>ما في ملف نظام مرفوع</b><p>${VIEW_ONLY ? 'لما ينرفع الملف بتطلع السوالب هون.' : 'اكبس «📤 ارفع ملف النظام» وبتطلع السوالب هون.'}</p></div>`;
+                return;
+            }
+            const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const q = normalizeSearch(document.getElementById('searchInput').value.trim());
+            const num = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+            const line = r => { // انعد: الناقص = الموجود − النظام. ما انعد: على الأقل قد السالب
+                const tag = r.idx >= 0 && !FORCE_VIEW_PARAM ? 'button' : 'div';
+                return `<${tag} class="db-row"${tag === 'button' ? ` type="button" onclick="openCardFromBoard(${r.idx})"` : ''}>
+                <span class="db-name">${esc(r.name)}${r.qty === null ? `<small>${r.idx < 0 ? 'مش من أصناف الجرد' : 'ما انعد'}</small>` : ''}</span>
+                <span class="db-n neg" dir="ltr">${num(r.q)}</span><span class="db-n" dir="ltr">${r.qty === null ? '—' : num(r.qty)}</span>
+                <span class="db-d neg"><b dir="ltr">${num(Math.max(0, r.qty || 0) - r.q)}</b><small>${esc(r.unit)}${r.qty === null ? ' أو أكثر' : ''}</small></span></${tag}>`;
+            };
+            const section = (key, title, hint, rows) => {
+                rows = rows.filter(r => !q || itemMatchesSearch({ sku: r.sk, name: r.name }, q) || (r.idx >= 0 && itemMatchesSearch(inventoryData[r.idx], q)));
+                if (!rows.length) return '';
+                return `<details class="db-sec" data-key="${key}" ${q || boardOpen[key] !== false ? 'open' : ''}><summary>${title}<span class="db-count">${rows.length}</span></summary>
+                    <p class="db-hint">${hint}</p><div class="db-head"><span>الصنف</span><span>النظام</span><span>الجرد</span><span>ناقص إدخال</span></div>${rows.map(line).join('')}</details>`;
+            };
+            const secs = section('negBuy', '📄 مواد', 'غالباً فاتورة شراء أو تحويل ما اندخل.', d.rows.filter(r => !r.prod))
+                + section('negProd', '🏭 إنتاج', 'غالباً إنتاج ما انكتب على فودكس.', d.rows.filter(r => r.prod));
+            box.innerHTML = (secs || `<div class="db-empty"><b>${q ? 'ما في نتائج' : '✅ ما في ولا صنف بالسالب'}</b></div>`)
+                + (d.rows.length ? '<p class="db-foot">هاي الأصناف رصيدها بفودكس تحت الصفر. الناقص رقم تقديري: راجع الفواتير والتحويلات والإنتاج، وبعد الإدخال ارفع ملف جديد.</p>' : '');
+            bindBoardSections(box, q);
+        }
+        function updateMissingCount() {
+            const d = collectNegatives(), n = d ? d.rows.length : 0, el = document.getElementById('segNegCount');
+            el.textContent = n;
+            el.hidden = !n;
+        }
+        function bindBoardSections(box, q) {
             box.querySelectorAll('summary').forEach(sm => sm.addEventListener('click', () => {
                 const sec = sm.parentElement;
                 if (!q) boardOpen[sec.dataset.key] = !sec.open; // الكبسة قبل ما يتبدّل القسم
             }));
         }
         document.addEventListener('DOMContentLoaded', () => {
-            try { if (!FORCE_VIEW_PARAM && localStorage.getItem(INV_VIEW_LS_KEY) === 'table') invView = 'table'; } catch (e) {}
+            try { if (!FORCE_VIEW_PARAM && ['table', 'neg'].includes(localStorage.getItem(INV_VIEW_LS_KEY))) invView = localStorage.getItem(INV_VIEW_LS_KEY); } catch (e) {}
             document.getElementById('searchInput').addEventListener('input', renderDiffBoard);
         });
         const DIFF_SECTIONS = ['🧃 التعبئة والإنتاج', '📦 باقي المواد'];
@@ -131,20 +171,33 @@
             for (const sh of countSheets) for (const e of sh.items) if (String(e.s).toLowerCase() === sk) return e.n;
             return '';
         }
-        function sendNegativesWhatsApp() {
+        // الأصناف السالبة بملف النظام — مشتركة بين تبويب «غير مدخل» ورسالة الواتساب. null = ما في ملف
+        function collectNegatives() {
             const skus = Object.keys(systemData || {});
-            if (!skus.length) { showToast('ارفع ملف المستويات (بيانات النظام) أول', 'error'); return; }
+            if (!skus.length) return null;
             const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', BATCH: 'باتش' };
-            const pageItem = sk => inventoryData.find(it => it.sku.toLowerCase() === sk);
-            const neg = skus.filter(sk => systemData[sk] < -0.0049).map(sk => {
-                const m = sysMeta[sk] || {}, it = pageItem(sk);
-                const u = String(m.unit || (it && it.unit) || '').toUpperCase();
-                return { sk, q: systemData[sk], name: m.name || (it && it.name) || sheetName(sk) || sk.toUpperCase(), unit: UNIT_AR[u] || u.toLowerCase() };
+            const rows = skus.filter(sk => systemData[sk] < -0.0049).map(sk => {
+                const m = sysMeta[sk] || {}, idx = inventoryData.findIndex(it => it.sku.toLowerCase() === sk), it = inventoryData[idx];
+                const u = String(m.unit || (it && resultUnitOf(idx)) || '').toUpperCase();
+                const counted = idx >= 0 && isItemTouched(idx);
+                const qty = counted ? parseFloat(document.getElementById(`result-${idx}`).textContent.replace(/,/g, '')) || 0 : null;
+                return { sk, idx, q: systemData[sk], qty, name: m.name || (it && it.name) || sheetName(sk) || sk.toUpperCase(), unit: UNIT_AR[u] || u.toLowerCase(), prod: /^s?p-/i.test(sk) };
             }).sort((a, b) => a.q - b.q);
+            return { rows };
+        }
+        // أسماء السوالب اللي مش من أصناف الصفحة: بتسافر مع الجرد عشان تبين بأسمائها عند السوبر فايزر
+        function negativeNames() {
+            const d = collectNegatives(), out = {};
+            if (d) d.rows.forEach(r => { if (r.idx < 0 && sysMeta[r.sk]) out[r.sk] = sysMeta[r.sk]; });
+            return out;
+        }
+        function sendNegativesWhatsApp() {
+            const d = collectNegatives();
+            if (!d) { showToast('ارفع ملف المستويات (بيانات النظام) أول', 'error'); return; }
+            const neg = d.rows;
             if (!neg.length) { showToast('✅ ما في ولا صنف بالسالب بملف المستويات', 'success'); return; }
             const RLM = '\u200F';
-            const isProd = x => /^s?p-/i.test(x.sk);
-            const groups = [['📄 مواد — غالباً فاتورة مش مدخلة', neg.filter(x => !isProd(x))], ['🏭 إنتاج — غالباً إنتاج مش منتج على فوديكس', neg.filter(isProd)]];
+            const groups = [['📄 مواد — غالباً فاتورة أو تحويل مش مدخل', neg.filter(x => !x.prod)], ['🏭 إنتاج — غالباً إنتاج مش منتج على فوديكس', neg.filter(x => x.prod)]];
             const lines = [`*رصيد سالب — ${window.BRANCH_NAME || ''}*`,
                 new Date().toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })];
             groups.forEach(([title, rows]) => {

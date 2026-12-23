@@ -676,11 +676,12 @@
             delete p.done;
             delete p.batchFactors;
             delete p.live;
+            delete p.negNames;
             return p;
         }
         // نسخة السحابة: الجرد + وقت الإنهاء + معاملات الباتش، عشان النواتج تطلع نفسها عند السوبر فايزر
         function cloudPayload(payload) {
-            const p = Object.assign({}, payloadObj(withExtras(payload)), { batchFactors, live: { on: liveCfg.on, every: liveCfg.theirs } });
+            const p = Object.assign({}, payloadObj(withExtras(payload)), { batchFactors, live: { on: liveCfg.on, every: liveCfg.theirs }, negNames: negativeNames() });
             if (getDone()) p.done = getDone(); else delete p.done;
             return p;
         }

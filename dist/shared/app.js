@@ -426,7 +426,7 @@ function lockEditAgain() {
                 if (e.key !== 'Enter') return;
                 e.preventDefault();
                 const term = normalizeSearch(this.value);
-                if (invView === 'board') { // جدول الفروقات: افتح بطاقة أول صنف مطابق
+                if (invView !== 'table') { // جدول الفروقات: افتح بطاقة أول صنف مطابق
                     const first = term ? inventoryData.findIndex(it => itemMatchesSearch(it, term)) : -1;
                     if (first >= 0) openCardFromBoard(first);
                     return;
@@ -575,8 +575,8 @@ function lockEditAgain() {
         let pendingPasswordAction = 'clear';
         let pendingDeleteHistoryAt = null;
         function setPwText(title, msg) { document.getElementById('pwTitle').textContent = title; document.getElementById('pwMsg').textContent = msg; }
-        function confirmClearAll() { pendingPasswordAction = 'clear'; setPwText('🗑️ Delete', 'بيمسح أرقام الجرد وبيانات النظام مع بعض، وما بينحفظوا بالأرشيف. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
-        function confirmNewInventory() { pendingPasswordAction = 'newInventory'; setPwText('🆕 بدء جرد جديد', 'الجرد الحالي بينحفظ بالأرشيف وبعدها الجدول بيفضى. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
+        function confirmClearAll() { pendingPasswordAction = 'clear'; setPwText('🗑️ Delete', 'بيمسح أرقام الجرد وبيانات النظام مع بعض، وما بينحفظوا بالأرشيف. أوزان العلب والكراتين والتعليقات والحدود بتضل. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
+        function confirmNewInventory() { pendingPasswordAction = 'newInventory'; setPwText('🆕 بدء جرد جديد', 'الجرد الحالي بينحفظ بالأرشيف وبعدها الجدول بيفضى. أوزان العلب والكراتين والتعليقات والحدود بتضل. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
         function confirmDeleteHistoryEntry(archivedAt) {
             pendingPasswordAction = 'deleteHistory';
             pendingDeleteHistoryAt = archivedAt;
