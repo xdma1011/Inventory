@@ -11,7 +11,7 @@ const FILES = [
     'purchasing/index.html', 'purchasing/data.js', 'purchasing/app.js', 'transfer/index.html',
     'shared/template.html', 'shared/tokens.css', 'shared/style.css', 'shared/theme.css',
     'shared/theme-toggle.js', 'shared/pwa.js', 'shared/supabase-client.js', 'shared/wa-send.js', 'shared/supplier-popup.js', 'shared/version-stamp.js',
-    'shared/app.js', 'shared/app-sync.js', 'shared/app-live.js', 'shared/app-export.js', 'shared/app-diff.js', 'shared/app-pad.js',
+    'shared/app.js', 'shared/app-sync.js', 'shared/app-live.js', 'shared/app-sup.js', 'shared/app-export.js', 'shared/app-diff.js', 'shared/app-pad.js',
     'shared/app-barcode.js', 'shared/app-cards.js', 'shared/app-tabs.js', 'shared/app-shop.js', 'shared/transfer-tab.js',
     'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png', 'icons/apple-touch-icon.png'
 ];

@@ -129,6 +129,39 @@ body.view-only .csv-details { display: none; }
 .db-hint { padding: 0 12px 10px; font-size: 13px; color: var(--muted); }
 .seg-count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--neg); color: var(--surface); font-size: 12px; line-height: 20px; }
 .seg-count[hidden] { display: none; }
+.db-only { grid-template-columns: 1fr; min-height: 44px; }
+.db-name em { display: block; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* ─── جرد السوبر فايزر ─── */
+.sup-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.sup-box > div { flex: 1 1 170px; }
+.sup-box b, .sup-box small { display: block; }
+.sup-box small { font-size: 13px; color: var(--muted); }
+.sup-box [hidden], .seg button[hidden] { display: none; }
+.sup-tag { margin-inline-start: 5px; padding: 1px 6px; border-radius: 6px; background: var(--primary-soft); color: var(--ink); font-size: 11.5px; font-weight: 700; }
+.sup-tag[hidden], .icard-sup[hidden] { display: none; }
+.icard-sup { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--primary-soft); color: var(--ink); font-size: 14px; }
+.icard-sup small { display: block; color: var(--muted); }
+.sup-list { display: none; }
+.container[data-view="sup"] .sup-list { display: block; }
+.container[data-view="sup"] .diff-board { display: none; }
+.sup-head { position: sticky; top: 0; z-index: 5; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; background: var(--primary-soft); color: var(--ink); font-size: 14px; font-weight: 700; }
+.sup-row { margin-bottom: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.sup-row[hidden] { display: none; }
+.sup-row.filled { border-color: var(--primary); }
+.sup-name { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 15px; }
+.sup-name span { font-size: 13px; color: var(--muted); }
+.sup-fields { display: flex; gap: 8px; margin-top: 8px; }
+.sup-fields label { flex: 1 1 0; min-width: 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+.sup-fields label small { font-weight: 400; color: var(--muted); }
+.sup-in { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 17px; direction: ltr; text-align: center; }
+.sup-in:disabled { background: var(--surface-2); color: var(--ink); opacity: 1; }
+.sup-in.bad { border-color: var(--neg); }
+.sup-sum { margin-top: 6px; font-size: 14px; font-weight: 700; color: var(--pos); }
+.sup-sum:empty { display: none; }
+.sup-sum.bad { color: var(--neg); }
+#supOps { display: flex; gap: 6px; margin-top: 8px; }
+#supOps button { flex: 1; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 20px; font-weight: 700; }
 .db-foot { font-size: 12.5px; color: var(--muted); text-align: center; padding: 6px 10px 14px; }
 .db-empty { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 32px 16px; text-align: center; margin-bottom: 10px; }
 .db-empty p { font-size: 14px; color: var(--muted); margin-top: 4px; }

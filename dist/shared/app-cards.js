@@ -474,6 +474,7 @@
             const raw = diffEl ? diffEl.textContent : '-';
             const v = (raw === '-' || raw === '') ? null : (parseFloat(String(raw).replace(/,/g, '')) || 0);
             // البطاقة المفردة (لو مفتوحة)
+            updateSupTag(idx);
             const ict = document.getElementById('icardTotal');
             if (ict) ict.textContent = totalTxt;
             const d = document.getElementById('icardDiff');
@@ -507,7 +508,7 @@
                 if (v !== null && v !== 0) gd.classList.add(v > 0 ? 'diff-pos' : 'diff-neg');
             }
             const gt = document.getElementById('gridTags-' + idx);
-            if (gt) gt.textContent = [commentOf(idx) ? '💬' : '', tareTagText(idx)].filter(Boolean).join(' ');
+            if (gt) gt.textContent = [commentOf(idx) ? '💬' : '', supUse[idx] ? '🍳' : '', tareTagText(idx)].filter(Boolean).join(' ');
         }
         // دبل-تاب لمسي على مرايا البطاقة (فتح القفل بالهاتف)
         let lastCardTapEl = null, lastCardTapT = 0;
@@ -676,12 +677,11 @@
             delete p.done;
             delete p.batchFactors;
             delete p.live;
-            delete p.negNames;
             return p;
         }
         // نسخة السحابة: الجرد + وقت الإنهاء + معاملات الباتش، عشان النواتج تطلع نفسها عند السوبر فايزر
         function cloudPayload(payload) {
-            const p = Object.assign({}, payloadObj(withExtras(payload)), { batchFactors, live: { on: liveCfg.on, every: liveCfg.theirs }, negNames: negativeNames() });
+            const p = Object.assign({}, payloadObj(withExtras(payload)), { batchFactors, live: { on: liveCfg.on, every: liveCfg.theirs } });
             if (getDone()) p.done = getDone(); else delete p.done;
             return p;
         }

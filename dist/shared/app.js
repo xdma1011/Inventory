@@ -31,13 +31,13 @@ const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
     const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'waTextInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
     function lockNode(node) {
         if (!(node instanceof Element)) return;
-        if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id)) {
+        if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id) && !node.matches('.sup-in')) {
             node.disabled = true;
             if ('readOnly' in node) node.readOnly = true;
         }
         if (node.querySelectorAll) {
             node.querySelectorAll('input, select, textarea').forEach(function (el) {
-                if (allowIds.has(el.id)) return;
+                if (allowIds.has(el.id) || el.matches('.sup-in')) return; // خانات السوبر فايزر: app-sup.js بيقفلها
                 el.disabled = true;
                 if ('readOnly' in el) el.readOnly = true;
             });
@@ -114,6 +114,29 @@ function lockEditAgain() {
         let originalRows = [];
         // minimum values per index
         const minValues = new Array(inventoryData.length).fill(0);
+        // جرد السوبر فايزر اللي انجلب (app-sup.js): لكل صنف { p: طرود, u: حبات, c: كراتين } — لحاله، وما بيلمس خانات الجرد
+        const supUse = inventoryData.map(() => null);
+        const supTotals = inventoryData.map(() => 0), ownTotals = inventoryData.map(() => 0);
+        let supMeta = { sid: '', at: null }; // sid = رقم الجرد الحالي (بيتغيّر مع المسح والجرد الجديد)، at = وقت الجلب
+        function cleanSup(e) {
+            if (!e) return null;
+            const r = {};
+            ['p', 'u', 'c'].forEach(k => { const v = String(e[k] == null ? '' : e[k]).trim(); if (v) r[k] = v; });
+            return Object.keys(r).length ? r : null;
+        }
+        // نفس معادلة calculateRow: طرود × حجمها + كراتين × حجمها + حبات بالمعامل، وبعدها الغرام والباتش
+        function supTotal(item, e, pkg, csz, op, val, bf) {
+            if (!e) return 0;
+            let unit = evaluateExpression(e.u);
+            if (!bf) unit = op === '*' ? unit * val : (val !== 0 ? unit / val : 0);
+            let t = evaluateExpression(e.p) * pkg + evaluateExpression(e.c) * csz + unit;
+            if (item.unit === 'G' || item.unit === 'ML') t *= 1000;
+            return bf ? t / 1000 * bf : t;
+        }
+        function rowSupTotal(i, e) {
+            const val = id => document.getElementById(`${id}-${i}`).value;
+            return supTotal(inventoryData[i], e, parseFloat(val('package')) || 1, cartonSizeOf(i), val('secondOp'), parseFloat(val('secondVal')) || 1, getBatchFactor(i));
+        }
 
         // ─── مفاتيح الخانات ───
         // الطرود: 1-4 + 9 (الخامسة) | الحبات: 5-7 + 10 (الخامسة) + 8 (السالب، تبقى آخر خانة) | الكرتونة: 11 (مربع لحاله)
@@ -196,7 +219,7 @@ function lockEditAgain() {
                     ? `<button class="note-btn" onclick="showNote(${index})" title="ملاحظة">📌</button>`
                     : '';
                 row.innerHTML = `
-<td data-col="result"><div class="result-cell" data-index="${index}" tabindex="0" title="انقر للنسخ — ↑↓ للتنقل"><span id="result-${index}">0</span><span class="batch-tag" id="btag-${index}" style="display:none">باتش</span><span class="tare-tag" id="ttag-${index}" dir="ltr" hidden></span><span class="prev-diff" id="prevDiff-${index}"></span></div></td>
+<td data-col="result"><div class="result-cell" data-index="${index}" tabindex="0" title="انقر للنسخ — ↑↓ للتنقل"><span id="result-${index}">0</span><span class="batch-tag" id="btag-${index}" style="display:none">باتش</span><span class="tare-tag" id="ttag-${index}" dir="ltr" hidden></span><span class="sup-tag" id="stag-${index}" hidden></span><span class="prev-diff" id="prevDiff-${index}"></span></div></td>
 <td class="batch-cell" data-col="batch"><input type="text" inputmode="decimal" autocomplete="off" readonly id="batchf-${index}" value="${lookupByItem(batchFactors, item) !== undefined ? lookupByItem(batchFactors, item) : ''}" oninput="onFactorInput(this, ${index})" ondblclick="unlockFactor(this)" onblur="lockFactor(this)" onkeydown="if(event.key==='Enter') this.blur()" placeholder="—" title="كم باتش يساوي 1000 ${item.unit} — دبل كليك للتعديل"><div class="batch-result" id="batchres-${index}">—</div></td>
 <td data-col="diff"><div class="diff-cell diff-zero" id="diff-${index}"><span id="diffValue-${index}">-</span></div></td>
 <td class="min-cell" data-col="min"><input type="number" inputmode="decimal" id="min-${index}" value="0" min="0" oninput="onMinChange(${index})" placeholder="0" title="الحد الأدنى"></td>
@@ -271,6 +294,10 @@ function lockEditAgain() {
             total = tareState[index].net;
             // التحويل إلى باتش: (المجموع بالوحدة الخام ÷ 1000) × معامل الباتش
             if (bf) total = total / 1000 * bf;
+            ownTotals[index] = total;
+            supTotals[index] = rowSupTotal(index, supUse[index]);
+            total += supTotals[index];
+            updateSupTag(index);
             document.getElementById(`result-${index}`).textContent = total.toLocaleString('en-US', { maximumFractionDigits: bf ? 5 : 2 });
             updateBatchDisplay(index);
             updateTareTag(index);
@@ -336,6 +363,7 @@ function lockEditAgain() {
                 diffValue.textContent = '-';
                 diffCell.classList.remove('diff-positive', 'diff-negative');
                 diffCell.classList.add('diff-zero');
+                document.querySelector(`tr[data-index="${index}"]`).classList.remove('has-negative-diff', 'has-positive-diff');
             }
             updateDiffSummary();
         }
@@ -575,8 +603,8 @@ function lockEditAgain() {
         let pendingPasswordAction = 'clear';
         let pendingDeleteHistoryAt = null;
         function setPwText(title, msg) { document.getElementById('pwTitle').textContent = title; document.getElementById('pwMsg').textContent = msg; }
-        function confirmClearAll() { pendingPasswordAction = 'clear'; setPwText('🗑️ Delete', 'بيمسح أرقام الجرد وبيانات النظام مع بعض، وما بينحفظوا بالأرشيف. أوزان العلب والكراتين والتعليقات والحدود بتضل. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
-        function confirmNewInventory() { pendingPasswordAction = 'newInventory'; setPwText('🆕 بدء جرد جديد', 'الجرد الحالي بينحفظ بالأرشيف وبعدها الجدول بيفضى. أوزان العلب والكراتين والتعليقات والحدود بتضل. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
+        function confirmClearAll() { pendingPasswordAction = 'clear'; setPwText('🗑️ Delete', 'بيمسح أرقام الجرد وبيانات النظام مع بعض، وما بينحفظوا بالأرشيف. وشغل السوبر فايزر بينمسح كمان. أوزان العلب والكراتين والتعليقات والحدود بتضل. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
+        function confirmNewInventory() { pendingPasswordAction = 'newInventory'; setPwText('🆕 بدء جرد جديد', 'الجرد الحالي بينحفظ بالأرشيف وبعدها الجدول بيفضى، وخانات السوبر فايزر كمان (اللي ما جلبته منها ما بينحفظ). أوزان العلب والكراتين والتعليقات والحدود بتضل. اكتب كلمة السر'); document.getElementById('passwordModal').classList.add('show'); document.getElementById('passwordInput').value = ''; document.getElementById('passwordInput').focus(); }
         function confirmDeleteHistoryEntry(archivedAt) {
             pendingPasswordAction = 'deleteHistory';
             pendingDeleteHistoryAt = archivedAt;
@@ -836,13 +864,14 @@ function lockEditAgain() {
                     minVal: minValues[i]
                 };
                 if (tareUse[i].length) data[key].tareUse = cleanTareUse(tareUse[i]);
+                if (supUse[i]) data[key].sup = supUse[i];
             });
             try {
                 // الوقت بيتغيّر بس لما المحتوى يتغيّر فعلاً — عليه بتعتمد المزامنة لتعرف أي جهاز شغله أحدث
                 let old = null;
                 try { old = JSON.parse(localStorage.getItem(window.LS_KEY)); } catch (e) {}
-                if (!old || !sameContent(old.data, data) || !sameContent(old.systemData || {}, systemData)) {
-                    localStorage.setItem(window.LS_KEY, JSON.stringify({ data, systemData, timestamp: new Date().toISOString() }));
+                if (!old || !sameContent(old.data, data) || !sameContent(old.systemData || {}, systemData) || !sameContent(old.supMeta || { sid: '', at: null }, supMeta)) {
+                    localStorage.setItem(window.LS_KEY, JSON.stringify({ data, systemData, supMeta, timestamp: new Date().toISOString() }));
                 }
             } catch (e) {
                 console.error('Save failed', e);
@@ -864,6 +893,7 @@ function lockEditAgain() {
                 const parsed = JSON.parse(saved);
                 // Detect format: v8 = object with string keys, v7 = array
                 const isV8 = parsed.data && !Array.isArray(parsed.data);
+                supMeta = parsed.supMeta || { sid: '', at: null };
                 inventoryData.forEach((item, i) => {
                     let entry;
                     if (isV8) {
@@ -872,6 +902,7 @@ function lockEditAgain() {
                         // legacy: map by position
                         entry = Array.isArray(parsed.data) ? parsed.data[i] : null;
                     }
+                    supUse[i] = entry ? cleanSup(entry.sup) : null;
                     if (!entry) return;
                     tareUse[i] = TARE_UNIT[item.unit] ? cleanTareUse(entry.tareUse) : [];
                     const pkg = document.getElementById(`package-${i}`);

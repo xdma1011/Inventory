@@ -39,16 +39,16 @@
         }
         // ═══════════ 📋 جدول الفروقات على الشاشة — نفس أقسام وترتيب رسالة السوبر فايزر ═══════════
         const INV_VIEW_LS_KEY = 'invView_v1';
-        let invView = 'board';
+        let invView = FORCE_VIEW_PARAM ? 'sup' : 'board'; // رابط المراجعة: خانات السوبر فايزر أول، والفروقات بعد ما ينجلب جرده
         const boardOpen = {}; // أي قسم فتحه أو سكّره المستخدم بيضل على حاله مع كل تحديث
         function setInvView(v) {
-            invView = v === 'table' || v === 'neg' ? v : 'board';
+            invView = v === 'table' || v === 'neg' || (v === 'sup' && FORCE_VIEW_PARAM) ? v : 'board';
             if (!FORCE_VIEW_PARAM) try { localStorage.setItem(INV_VIEW_LS_KEY, invView); } catch (e) {}
             applyInvView();
         }
         function applyInvView() {
             document.querySelector('.container').dataset.view = invView;
-            [['segBoard', 'board'], ['segTable', 'table'], ['segNeg', 'neg']].forEach(([id, v]) => {
+            [['segBoard', 'board'], ['segTable', 'table'], ['segNeg', 'neg'], ['segSup', 'sup']].forEach(([id, v]) => {
                 const b = document.getElementById(id);
                 b.classList.toggle('active', invView === v);
                 b.setAttribute('aria-pressed', String(invView === v));
@@ -69,6 +69,7 @@
             updateMissingCount();
             if (invView === 'table' || document.querySelector('.container').style.display === 'none') return;
             if (invView === 'neg') { renderMissingEntries(box); return; }
+            if (invView === 'sup') { renderSupList(); return; }
             const d = collectDiffRows(true);
             if (!d) {
                 box.innerHTML = `<div class="db-empty"><b>ما في ملف نظام مرفوع</b><p>${VIEW_ONLY ? 'لما ينرفع الملف بتطلع الفروقات هون.' : 'اكبس «📤 ارفع ملف النظام» وبتطلع الفروقات هون.'}</p></div>`;
@@ -81,7 +82,7 @@
             const num = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
             const tone = v => Math.abs(v) < 0.005 ? 'zero' : v > 0 ? 'pos' : 'neg';
             const line = r => `<button type="button" class="db-row" onclick="openCardFromBoard(${r.idx})">
-                <span class="db-name">${r.name}${isItemTouched(r.idx) ? '' : '<small>ما انعد</small>'}</span>
+                <span class="db-name">${r.name}${isItemTouched(r.idx) ? '' : '<small>ما انعد</small>'}${supUse[r.idx] ? `<em>🍳 منها <bdi dir="ltr">${num(supTotals[r.idx])}</bdi> للسوبر فايزر</em>` : ''}</span>
                 <span class="db-n" dir="ltr">${num(r.qty)}</span><span class="db-n" dir="ltr">${num(r.sys)}</span>
                 <span class="db-d ${tone(r.diff)}"><b dir="ltr">${same(r) ? '✓' : diffNum(r)}</b>${same(r) ? '' : `<small>${r.unit}</small>`}</span></button>`;
             const section = (key, title, rows, openByDefault) => {
@@ -116,23 +117,24 @@
             const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
             const q = normalizeSearch(document.getElementById('searchInput').value.trim());
             const num = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-            const line = r => { // انعد: الناقص = الموجود − النظام. ما انعد: على الأقل قد السالب
-                const tag = r.idx >= 0 && !FORCE_VIEW_PARAM ? 'button' : 'div';
+            const line = r => hiddenSystem ? `<div class="db-row db-only"><span class="db-name">${esc(r.name)}</span></div>` : lineFull(r);
+            const lineFull = r => { // انعد: الناقص = الموجود − النظام. ما انعد: على الأقل قد السالب
+                const tag = !FORCE_VIEW_PARAM ? 'button' : 'div';
                 return `<${tag} class="db-row"${tag === 'button' ? ` type="button" onclick="openCardFromBoard(${r.idx})"` : ''}>
-                <span class="db-name">${esc(r.name)}${r.qty === null ? `<small>${r.idx < 0 ? 'مش من أصناف الجرد' : 'ما انعد'}</small>` : ''}</span>
+                <span class="db-name">${esc(r.name)}${r.qty === null ? '<small>ما انعد</small>' : ''}</span>
                 <span class="db-n neg" dir="ltr">${num(r.q)}</span><span class="db-n" dir="ltr">${r.qty === null ? '—' : num(r.qty)}</span>
                 <span class="db-d neg"><b dir="ltr">${num(Math.max(0, r.qty || 0) - r.q)}</b><small>${esc(r.unit)}${r.qty === null ? ' أو أكثر' : ''}</small></span></${tag}>`;
             };
             const section = (key, title, hint, rows) => {
-                rows = rows.filter(r => !q || itemMatchesSearch({ sku: r.sk, name: r.name }, q) || (r.idx >= 0 && itemMatchesSearch(inventoryData[r.idx], q)));
+                rows = rows.filter(r => !q || itemMatchesSearch(inventoryData[r.idx], q));
                 if (!rows.length) return '';
                 return `<details class="db-sec" data-key="${key}" ${q || boardOpen[key] !== false ? 'open' : ''}><summary>${title}<span class="db-count">${rows.length}</span></summary>
-                    <p class="db-hint">${hint}</p><div class="db-head"><span>الصنف</span><span>النظام</span><span>الجرد</span><span>ناقص إدخال</span></div>${rows.map(line).join('')}</details>`;
+                    <p class="db-hint">${hint}</p>${hiddenSystem ? '' : '<div class="db-head"><span>الصنف</span><span>النظام</span><span>الجرد</span><span>ناقص إدخال</span></div>'}${rows.map(line).join('')}</details>`;
             };
             const secs = section('negBuy', '📄 مواد', 'غالباً فاتورة شراء أو تحويل ما اندخل.', d.rows.filter(r => !r.prod))
                 + section('negProd', '🏭 إنتاج', 'غالباً إنتاج ما انكتب على فودكس.', d.rows.filter(r => r.prod));
             box.innerHTML = (secs || `<div class="db-empty"><b>${q ? 'ما في نتائج' : '✅ ما في ولا صنف بالسالب'}</b></div>`)
-                + (d.rows.length ? '<p class="db-foot">هاي الأصناف رصيدها بفودكس تحت الصفر. الناقص رقم تقديري: راجع الفواتير والتحويلات والإنتاج، وبعد الإدخال ارفع ملف جديد.</p>' : '');
+                + (d.rows.length && hiddenSystem ? '<p class="db-foot">هاي الأصناف رصيدها بفودكس تحت الصفر. راجع الفواتير والتحويلات والإنتاج وأدخل الناقص.</p>' : d.rows.length ? '<p class="db-foot">هاي الأصناف رصيدها بفودكس تحت الصفر. الناقص رقم تقديري: راجع الفواتير والتحويلات والإنتاج، وبعد الإدخال ارفع ملف جديد.</p>' : '');
             bindBoardSections(box, q);
         }
         function updateMissingCount() {
@@ -165,37 +167,28 @@
             if (Math.abs(v) < 0.005) return '0';
             return '\u200E' + (v > 0 ? '+' : '-') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '\u200E';
         }
-        // اسم الصنف بفوديكس من شيتات الجرد (لما ما يكون في اسم من ملف المستويات)
-        function sheetName(sk) {
-            if (typeof countSheets === 'undefined') return '';
-            for (const sh of countSheets) for (const e of sh.items) if (String(e.s).toLowerCase() === sk) return e.n;
-            return '';
-        }
-        // الأصناف السالبة بملف النظام — مشتركة بين تبويب «غير مدخل» ورسالة الواتساب. null = ما في ملف
+        // أصناف صفحة الجرد اللي رصيدها سالب بملف النظام — مشتركة بين تبويب «غير مدخل» ورسالة الواتساب. null = ما في ملف
+        // اللي مش بصفحة الجرد ما بيهمنا، ولا الأغطية
+        const isLid = name => /^(غطاء|[اأ]غطية)(\s|$)/.test(name.trim());
         function collectNegatives() {
-            const skus = Object.keys(systemData || {});
-            if (!skus.length) return null;
+            const sys = hiddenSystem || systemData || {}; // قبل ما ينجلب جرد السوبر فايزر: أسماء السوالب بس، بلا أرقام
+            if (!Object.keys(sys).length) return null;
             const UNIT_AR = { G: 'غرام', ML: 'مل', PC: 'حبة', KG: 'كيلو', BATCH: 'باتش' };
-            const rows = skus.filter(sk => systemData[sk] < -0.0049).map(sk => {
-                const m = sysMeta[sk] || {}, idx = inventoryData.findIndex(it => it.sku.toLowerCase() === sk), it = inventoryData[idx];
-                const u = String(m.unit || (it && resultUnitOf(idx)) || '').toUpperCase();
-                const counted = idx >= 0 && isItemTouched(idx);
-                const qty = counted ? parseFloat(document.getElementById(`result-${idx}`).textContent.replace(/,/g, '')) || 0 : null;
-                return { sk, idx, q: systemData[sk], qty, name: m.name || (it && it.name) || sheetName(sk) || sk.toUpperCase(), unit: UNIT_AR[u] || u.toLowerCase(), prod: /^s?p-/i.test(sk) };
-            }).sort((a, b) => a.q - b.q);
-            return { rows };
-        }
-        // أسماء السوالب اللي مش من أصناف الصفحة: بتسافر مع الجرد عشان تبين بأسمائها عند السوبر فايزر
-        function negativeNames() {
-            const d = collectNegatives(), out = {};
-            if (d) d.rows.forEach(r => { if (r.idx < 0 && sysMeta[r.sk]) out[r.sk] = sysMeta[r.sk]; });
-            return out;
+            const rows = [];
+            inventoryData.forEach((it, idx) => {
+                const sk = it.sku.toLowerCase(), q = sys[sk];
+                if (!(q < -0.0049) || isLid(it.name) || rows.some(r => r.sk === sk)) return;
+                const u = String((sysMeta[sk] || {}).unit || resultUnitOf(idx) || '').toUpperCase();
+                const qty = isItemTouched(idx) ? parseFloat(document.getElementById(`result-${idx}`).textContent.replace(/,/g, '')) || 0 : null;
+                rows.push({ sk, idx, q, qty, name: it.name, unit: UNIT_AR[u] || u.toLowerCase(), prod: /^s?p-/i.test(sk) });
+            });
+            return { rows: rows.sort((a, b) => a.q - b.q) };
         }
         function sendNegativesWhatsApp() {
             const d = collectNegatives();
             if (!d) { showToast('ارفع ملف المستويات (بيانات النظام) أول', 'error'); return; }
             const neg = d.rows;
-            if (!neg.length) { showToast('✅ ما في ولا صنف بالسالب بملف المستويات', 'success'); return; }
+            if (!neg.length) { showToast('✅ ما في ولا صنف بالسالب من أصناف الجرد', 'success'); return; }
             const RLM = '\u200F';
             const groups = [['📄 مواد — غالباً فاتورة أو تحويل مش مدخل', neg.filter(x => !x.prod)], ['🏭 إنتاج — غالباً إنتاج مش منتج على فوديكس', neg.filter(x => x.prod)]];
             const lines = [`*رصيد سالب — ${window.BRANCH_NAME || ''}*`,
@@ -252,7 +245,7 @@
         function loadOddCfg() { try { return Object.assign({}, ODD_DEFAULTS, JSON.parse(localStorage.getItem(ODD_LS_KEY)) || {}); } catch (e) { return Object.assign({}, ODD_DEFAULTS); } }
         function saveOddCfg(c) { try { localStorage.setItem(ODD_LS_KEY, JSON.stringify(c)); } catch (e) {} }
         function isItemTouched(i) {
-            return INPUT_NAMES.some(n => {
+            return !!supUse[i] || INPUT_NAMES.some(n => {
                 const el = document.getElementById(`${n}-${i}`); return el && String(el.value || '').trim() !== '';
             });
         }

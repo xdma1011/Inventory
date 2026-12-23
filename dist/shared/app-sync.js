@@ -157,6 +157,7 @@
                     if (el) { el.value = ''; el.title = ''; el.readOnly = VIEW_ONLY; el.classList.remove('cell-locked'); }
                 });
                 tareUse[i] = [];
+                supUse[i] = null;
             });
         }
         async function forcePullFromCloud() {
@@ -277,6 +278,8 @@
         function closeLsModal() { document.getElementById('lsModal').classList.remove('show'); }
         // بيفضّي أرقام الجرد بس. إعدادات الأصناف بتضل: أوزان العلب، الكرتونة، التعليقات، الحد الأدنى، ومعامل الباتش
         function resetInventoryState() {
+            supUse.fill(null);
+            supMeta = { sid: Date.now().toString(36), at: null }; // جرد جديد: خانات السوبر فايزر بتبلش من الصفر
             inventoryData.forEach((_, i) => {
                 tareUse[i] = []; // الطرح لهالجرد بس — الأوزان والتعليقات نفسها بتضل محفوظة
                 document.getElementById(`package-${i}`).value = inventoryData[i].packageSize;
@@ -295,6 +298,7 @@
             localStorage.removeItem(window.LS_KEY);
             setDone(null);
             refreshOpenCard();
+            refreshSupBox();
         }
         function clearAllData() {
             if (VIEW_ONLY) return;
@@ -357,7 +361,8 @@
                     minVal: minValues[i]
                 };
                 if (tareUse[i].length) entry.tareUse = cleanTareUse(tareUse[i]);
-                if (INPUT_NAMES.some(n => entry[n] !== '')) hasAnyValue = true;
+                if (supUse[i]) entry.sup = supUse[i];
+                if (supUse[i] || INPUT_NAMES.some(n => entry[n] !== '')) hasAnyValue = true;
                 data[key] = entry;
             });
             return { data, hasAnyValue };
@@ -426,7 +431,7 @@
             if (item.unit === 'G' || item.unit === 'ML') total = total * 1000;
             total = applyTare(item, cleanTareUse(entry.tareUse), total, unitMult).net;
             if (bf) total = total / 1000 * bf;
-            return total;
+            return total + supTotal(item, cleanSup(entry.sup), packageSize, (isFinite(cartonSz) && cartonSz > 0) ? cartonSz : cartonDefaultSize(item), secondOp, secondVal, bf);
         }
 
         // يعرض فقط "الفرق عن آخر جرد مؤرشف" كمعلومة بصفوف الجدول — لا يدخل بأي حساب للناتج الحالي

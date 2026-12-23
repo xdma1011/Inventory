@@ -2,6 +2,7 @@
         const DONE_LS_KEY = 'countDone_' + (window.BRANCH_ID || 'gardens') + '_v1';
         let viewerInfo = null;    // آخر نسخة عرضها السوبر فايزر: { stamp, done, updatedAt }
         let viewerHistory = null; // أرشيف السحابة للعرض بس — ما بينكتب على الجهاز
+        let hiddenSystem = null;  // رابط المراجعة قبل ما ينجلب جرد السوبر فايزر: أرصدة النظام مخفية عنه
         let viewerBusy = false, viewerAgain = false; // Again = وصلت إشارة واحنا عم نحمّل
 
         // ─── التحديث التلقائي: إنت بتشغّله وبتحدد السرعة عندك وعند صفحة المراجعة (بتوصلها مع الجرد: payload.live) ───
@@ -74,6 +75,7 @@
             try {
                 liveChannel = supabaseClient.channel('inventory-live-' + (window.BRANCH_ID || 'gardens'));
                 if (onPing) liveChannel.on('broadcast', { event: 'changed' }, onPing);
+                else liveChannel.on('broadcast', { event: 'sup' }, refreshSupBox); // السوبر فايزر حفظ شي
                 liveChannel.subscribe(st => { const was = liveJoined; liveJoined = st === 'SUBSCRIBED'; if (liveJoined && !was && onPing) onPing(); renderCountStatus(); });
             } catch (e) { console.warn('live off', e); }
         }
@@ -131,7 +133,7 @@
             const btn = document.getElementById('updateBtn');
             btn.disabled = true;
             btn.textContent = '⏳ لحظة';
-            try { await (VIEW_ONLY ? pullForViewer(true) : syncWithCloud(false, false, true)); }
+            try { await (VIEW_ONLY ? pullForViewer(true) : syncWithCloud(false, false, true)); if (VIEW_ONLY) pushSup(); else refreshSupBox(); }
             finally { btn.disabled = false; btn.textContent = '🔄 تحديث'; renderCountStatus(); }
         }
 
@@ -170,12 +172,13 @@
             }
         }
         function showCloudCopy(p, history) {
+            hiddenSystem = FORCE_VIEW_PARAM && !(p.supMeta && p.supMeta.at) ? p.systemData || {} : null;
+            if (hiddenSystem) p = Object.assign({}, p, { systemData: {} });
             clearCountInputs();
             itemExtras = cleanExtras(p.extras);
             batchFactors = Object.assign({}, batchDefaults, p.batchFactors);
             viewerHistory = history || viewerHistory || [];
             systemData = p.systemData || {};
-            sysMeta = Object.assign({}, p.negNames, sysMeta);
             loadSavedData(JSON.stringify(p));
             loadPreviousSnapshot();
             inventoryData.forEach((_, i) => {
@@ -189,12 +192,13 @@
             refreshOpenCard();
             renderHistoryTab();
             if (window.refreshShopTab) window.refreshShopTab();
+            onOwnerCopy();
         }
 
-        // رابط المراجعة: بيفتح الفروقات مباشرة، بلا أي كبسة تعديل، وما بينفتح بكلمة السر
+        // رابط المراجعة: السوبر فايزر بيكتب خاناته هو بس (app-sup.js)، والفروقات بتطلع بعد الجلب. ما بينفتح بكلمة السر
         async function copyReviewLink() {
             const url = location.origin + location.pathname + '?view=1';
-            try { await navigator.clipboard.writeText(url); showToast('انتسخ رابط المراجعة ✓ ابعته للسوبر فايزر', 'success'); } catch (e) { fallbackCopy(url); }
+            try { await navigator.clipboard.writeText(url); showToast('انتسخ رابط السوبر فايزر ✓ ابعتله ياه', 'success'); } catch (e) { fallbackCopy(url); }
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -212,7 +216,7 @@
             if (FORCE_VIEW_PARAM) {
                 const tag = document.createElement('span');
                 tag.className = 'review-tag';
-                tag.textContent = '👁️ للمراجعة فقط';
+                tag.textContent = '👁️ السوبر فايزر';
                 document.querySelector('.view-only-badge').replaceWith(tag);
                 document.querySelectorAll('#branchNav a').forEach(a => { if (a.dataset.branch) a.search = '?view=1'; else a.remove(); });
             }

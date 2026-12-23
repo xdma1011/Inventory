@@ -52,6 +52,13 @@
             <button type="button" class="edit-only" id="doneBtn" onclick="toggleCountDone()">✅ خلص الجرد</button>
         </div>
 
+        <!-- جرد السوبر فايزر (المطبخ تحت): app-sup.js -->
+        <div class="sup-box edit-only" id="supBox">
+            <div><b>🍳 جرد السوبر فايزر</b><small id="supNote"></small></div>
+            <button type="button" class="btn" id="supOpenBtn" onclick="reopenSup()" hidden>↩️ افتحله التعديل</button>
+            <button type="button" class="btn btn-strong" id="supPullBtn" onclick="pullSup()">📥 جلب جرده</button>
+        </div>
+
         <!-- الكبسات الرئيسية -->
         <div class="toggle-row">
             <button class="btn btn-toggle" type="button" id="mainToggle" onclick="toggleMainActions()">الرئيسية <i>▾</i></button>
@@ -65,7 +72,7 @@
                 accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
             <button class="btn btn-strong" type="button" onclick="sendDiffWhatsApp()">💬 الفروق للسوبر فايزر</button>
             <button class="btn" type="button" onclick="sendNegativesWhatsApp()">⚠️ السوالب للسوبر فايزر</button>
-            <button class="btn edit-only" type="button" onclick="copyReviewLink()" title="رابط بيفتح الفروقات للمراجعة بس، بدون تعديل">👁️ نسخ رابط المراجعة</button>
+            <button class="btn edit-only" type="button" onclick="copyReviewLink()" title="بيكتب جرده بخاناته هو، والفروقات بتطلعله بعد ما تجلب جرده">👁️ نسخ رابط السوبر فايزر</button>
             <button class="btn edit-only" type="button" onclick="exportForFoodics()" title="ينزّل ملف CSV وملف Excel ويفتح صفحة الجرد بفوديكس">📦 الجرد لفودكس</button>
             <button class="btn edit-only" type="button" onclick="confirmNewInventory()">🆕 جرد جديد</button>
         </div>
@@ -137,6 +144,7 @@
         <!-- جدول الفروقات (الافتراضي) أو جدول الجرد الكامل -->
         <div class="inv-head">
             <div class="seg" role="group" aria-label="طريقة العرض">
+                <button type="button" id="segSup" onclick="setInvView('sup')" hidden>جردك</button>
                 <button type="button" id="segBoard" onclick="setInvView('board')">الفروقات</button>
                 <button type="button" id="segTable" onclick="setInvView('table')">الجدول الكامل</button>
                 <button type="button" id="segNeg" onclick="setInvView('neg')" title="أصناف رصيدها بالنظام بالسالب">غير مدخل <span class="seg-count" id="segNegCount" hidden></span></button>
@@ -147,6 +155,7 @@
             </div>
         </div>
         <div class="diff-board" id="diffBoard"></div>
+        <div class="sup-list" id="supList"></div>
 
         <!-- SORT BANNER -->
         <div class="sort-mode-banner" id="sortBanner">⚠️ الجدول مرتب حسب أكبر فرق — اضغط "إعادة الترتيب الأصلي" للرجوع
@@ -472,6 +481,7 @@
                 <div class="icard-row" id="icardUnitRow"></div>
                 <div class="icard-sumline" id="icardUnitSum"></div>
             </div>
+            <div class="icard-sup" id="icardSup" hidden></div>
             <div class="tare-top" id="icardTareTop" hidden></div>
             <div class="ic-group ic-carton">
                 <div class="icard-grouplabel"><span class="ic-title">📫 <b>الكرتونة</b></span><span class="icard-carton-size">× <input type="number" inputmode="decimal" id="icardCartonSize" min="0" step="any" oninput="syncCardCartonSize(this)" title="حجم الكرتونة (بنفس وحدة الطرد)" aria-label="حجم الكرتونة"></span></div>
@@ -624,6 +634,7 @@
   <script src="../shared/app-pad.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-barcode.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-cards.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
+  <script src="../shared/app-sup.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-tabs.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/supplier-popup.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-shop.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>

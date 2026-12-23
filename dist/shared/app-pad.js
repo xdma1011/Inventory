@@ -609,6 +609,7 @@
         // ═══════════ 📭 المواد اللي لسا ما اتعد إطلاقاً ═══════════
         // "لم تُعد" = الخانات الثمانية كلها فارغة تماماً (حتى صفر مقصود يُعتبر عدّ فعلي، فلا يظهر هون)
         function isItemUncounted(idx) {
+            if (supUse[idx]) return false;
             for (const k of ALL_KS) {
                 const el = document.getElementById(`input${k}-${idx}`);
                 if (el && String(el.value || '').trim() !== '') return false;
