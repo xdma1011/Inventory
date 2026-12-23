@@ -36,6 +36,9 @@
         // askOnly = من كبسة «🔄 تحديث»: إذا السحابة أحدث وقال «إلغاء»، ما بيتغيّر شي بأي طرف
         // بترجّع: 'pushed' (نسخة هالجهاز وصلت)، 'pulled'، 'skipped' (السحابة أحدث وما لمسناها)، 'failed'
         let syncRunning = false;
+        // آخر نسخة بنعرف إنها بالسحابة من هالجهاز: at = وقت رفعها، stamp = بصمة المحتوى (pushKey). بتخلي الرفع التلقائي خفيف (autoPush)
+        let cloudMark = { at: null, stamp: null };
+        let historyDirty = false; // الأرشيف تغيّر وبده رفع كامل
         async function syncWithCloud(auto, quiet, askOnly) {
             if (VIEW_ONLY) { if (!auto) showToast('الصفحة بوضع عرض فقط — المزامنة مقفولة', 'warning'); return; } // وضع عرض فقط — ممنوع أي رفع أو سحب مزامنة إطلاقاً
             const btn = document.getElementById('syncBtn');
@@ -111,15 +114,19 @@
                 // الأرشيف (history) دايماً بينضم/بيترفع — هاد اتحاد آمن ما بيمسح شي من أي طرف.
                 // بيانات الجرد الحالي (payload) بس بتترفع لو ما كان في تجاوز اتسكيب (skipPush).
                 extrasPending = false;
+                const pushedAt = skipPush || pulled ? (cloudRow ? cloudRow.updated_at : new Date().toISOString()) : new Date().toISOString();
                 const { error: upErr } = await supabaseClient
                     .from(SUPABASE_TABLE)
                     .upsert({
                         branch_id: window.BRANCH_ID || 'gardens',
                         payload: skipPush || pulled ? withExtras(cloudRow.payload) : cloudPayload(finalPayload),
                         history: mergedHistory,
-                        updated_at: skipPush ? (cloudRow ? cloudRow.updated_at : new Date().toISOString()) : (pulled ? cloudRow.updated_at : new Date().toISOString())
+                        updated_at: pushedAt
                     });
                 if (upErr) throw upErr;
+                historyDirty = false;
+                cloudMark = skipPush ? { at: null, stamp: null } : { at: pushedAt, stamp: pushKey(payloadObj(finalPayload)) };
+                if (!skipPush && !pulled) pingViewers();
                 markSyncState(true);
                 if (pulled) setDone(payloadObj(cloudRow.payload).done);
 
@@ -324,6 +331,7 @@
             catch (e) { return []; }
         }
         function saveInventoryHistory(list) {
+            historyDirty = true;
             try { localStorage.setItem(HISTORY_LS_KEY, JSON.stringify(pruneHistory(list))); return true; } catch (e) { console.error(e); return false; }
         }
 
@@ -650,25 +658,12 @@
         // كل 20 حفظة تلقائية (يعني كل 20 إدخال تقريباً) بتصير مزامنة صامتة بالخلفية مع السحابة،
         // وبعدها العداد يرجع صفر ويبلش يعد من جديد. صامتة بالكامل — ما بتوقف ولا تقاطع أي شغل إطلاقاً
         // (نفس مسار المزامنة التلقائية الآمن: بترفع بس، ما بتمسح ولا تستبدل شي محلي أبداً)
-        let syncCheckpointCount = 0;
-        const SYNC_EVERY_N_SAVES = 20;
-        let idleSyncTimer = null;
         function triggerAutoSave() {
             if (loadingData || VIEW_ONLY) return;
             // الحفظ على الجهاز فوري: أول ما تخلص الحركة نفسها (ومرة وحدة لو الحركة لمست أكثر من صف)
             saveDirty = true;
             if (!saveQueued) { saveQueued = true; queueMicrotask(() => { saveQueued = false; flushSave(); }); }
-            clearTimeout(autoSaveTimer);
-            autoSaveTimer = setTimeout(() => {
-                syncCheckpointCount++;
-                if (syncCheckpointCount >= SYNC_EVERY_N_SAVES) {
-                    syncCheckpointCount = 0;
-                    if (typeof syncWithCloud === 'function') syncWithCloud(true);
-                }
-            }, 2000);
-            // وقفت الإدخال نص دقيقة: ارفع الموجود، عشان السوبر فايزر يضل شايف آخر شي
-            clearTimeout(idleSyncTimer);
-            idleSyncTimer = setTimeout(() => syncWithCloud(true, true), 30000);
+            scheduleAutoPush(); // الرفع للسحابة: app-live.js
         }
         function lockInput(input) {
             // القفل فقط إذا فيها قيمة (غير فارغة وغير صفر) — ثم الإغلاق

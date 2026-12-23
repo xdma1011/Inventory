@@ -2,7 +2,85 @@
         const DONE_LS_KEY = 'countDone_' + (window.BRANCH_ID || 'gardens') + '_v1';
         let viewerInfo = null;    // آخر نسخة عرضها السوبر فايزر: { stamp, done, updatedAt }
         let viewerHistory = null; // أرشيف السحابة للعرض بس — ما بينكتب على الجهاز
-        let viewerBusy = false;
+        let viewerBusy = false, viewerAgain = false; // Again = وصلت إشارة واحنا عم نحمّل
+
+        // ─── التحديث التلقائي: إنت بتشغّله وبتحدد السرعة عندك وعند صفحة المراجعة (بتوصلها مع الجرد: payload.live) ───
+        const LIVE_CFG_KEY = 'liveCfg_v1';
+        const liveCfg = Object.assign({ on: true, mine: 10, theirs: 15 }, (() => { try { return JSON.parse(localStorage.getItem(LIVE_CFG_KEY)); } catch (e) { return null; } })());
+        let viewerLive = { on: true, every: 15 }; // عند صفحة المراجعة: اللي وصل من صاحب الجرد
+        async function saveLiveCfg() {
+            liveCfg.on = document.getElementById('liveOn').checked;
+            liveCfg.mine = +document.getElementById('liveMine').value;
+            liveCfg.theirs = +document.getElementById('liveTheirs').value;
+            try { localStorage.setItem(LIVE_CFG_KEY, JSON.stringify(liveCfg)); } catch (e) {}
+            renderLiveCfg();
+            renderCountStatus();
+            clearTimeout(autoPushTimer);
+            autoPushTimer = null;
+            const res = await autoPush(true);
+            showToast(res === 'pushed' ? 'انحفظ ✓ ووصل لصفحة المراجعة' : res === 'skipped' ? 'انحفظ عندك. في نسخة أحدث بالسحابة — اكبس «🔄 تحديث»' : 'انحفظ عندك، وبيوصل لصفحة المراجعة مع أول تحديث', res === 'pushed' ? 'success' : 'warning');
+        }
+        function renderLiveCfg() {
+            document.getElementById('liveOn').checked = liveCfg.on;
+            [['liveMine', liveCfg.mine], ['liveTheirs', liveCfg.theirs]].forEach(([id, v]) => { const el = document.getElementById(id); el.value = String(v); el.disabled = VIEW_ONLY || !liveCfg.on; });
+        }
+
+        // ─── الرفع التلقائي: كل كم ثانية طول ما في تعديل جديد ───
+        let autoPushTimer = null;
+        function scheduleAutoPush() {
+            if (VIEW_ONLY || !liveCfg.on || autoPushTimer) return;
+            autoPushTimer = setTimeout(async () => {
+                autoPushTimer = null;
+                const res = await autoPush();
+                if (res === 'failed' && navigator.onLine) scheduleAutoPush(); // بنرجع نجرّب
+                if (res === 'skipped') showToast('⚠️ في نسخة أحدث بالسحابة لهالفرع — اكبس «🔄 تحديث» لو بدك تحمّلها', 'warning');
+            }, liveCfg.mine * 1000);
+        }
+        // رفع خفيف: الجرد لحاله بدون الأرشيف، وبس إذا ما حدا غيّر السحابة من آخر مرة. غير هيك: المزامنة الكاملة بكل قواعدها
+        const pushKey = p => [p.timestamp, JSON.stringify(batchFactors), getDone()].join('|'); // بيتغيّر بس لما يكون في شي ينرفع
+        async function autoPush(force) {
+            if (VIEW_ONLY || !supabaseClient) return 'failed';
+            while (syncRunning) await new Promise(r => setTimeout(r, 200));
+            const had = localStorage.getItem(window.LS_KEY);
+            if (had) flushSave();
+            const local = payloadObj(localStorage.getItem(window.LS_KEY));
+            if (!force && !extrasPending && !historyDirty && local.timestamp && pushKey(local) === cloudMark.stamp) return 'same';
+            if (had && cloudMark.at && !historyDirty && !extrasPending) {
+                syncRunning = true;
+                try {
+                    const at = new Date().toISOString();
+                    const { data, error } = await supabaseClient.from(SUPABASE_TABLE).update({ payload: cloudPayload(local), updated_at: at })
+                        .eq('branch_id', window.BRANCH_ID || 'gardens').eq('updated_at', cloudMark.at).select('branch_id');
+                    if (error) throw error;
+                    if (data && data.length) {
+                        cloudMark = { at, stamp: pushKey(local) };
+                        markSyncState(true);
+                        pingViewers();
+                        return 'pushed';
+                    }
+                } catch (e) {
+                    console.error('Auto push failed', e);
+                    markSyncState(false);
+                    return 'failed';
+                } finally { syncRunning = false; }
+            }
+            return syncWithCloud(true, true);
+        }
+
+        // ─── البث المباشر (Supabase Realtime Broadcast): إشارة «في جديد» بس، بلا بيانات. إذا وقف، التحديث العادي بيكمّل لحاله ───
+        let liveChannel = null, liveJoined = false;
+        function joinLive(onPing) {
+            if (liveChannel || !supabaseClient || !supabaseClient.channel) return;
+            try {
+                liveChannel = supabaseClient.channel('inventory-live-' + (window.BRANCH_ID || 'gardens'));
+                if (onPing) liveChannel.on('broadcast', { event: 'changed' }, onPing);
+                liveChannel.subscribe(st => { const was = liveJoined; liveJoined = st === 'SUBSCRIBED'; if (liveJoined && !was && onPing) onPing(); renderCountStatus(); });
+            } catch (e) { console.warn('live off', e); }
+        }
+        function pingViewers() {
+            if (!liveChannel || !liveJoined) return;
+            try { Promise.resolve(liveChannel.send({ type: 'broadcast', event: 'changed', payload: {} })).catch(() => {}); } catch (e) {}
+        }
 
         // ─── «✅ خلص الجرد»: وقت الإنهاء بيسافر مع الجرد للسحابة (payload.done) ───
         function getDone() { try { return localStorage.getItem(DONE_LS_KEY) || null; } catch (e) { return null; } }
@@ -40,6 +118,8 @@
             const notes = [`انعد ${counted} من ${total}`];
             if (editedAfter) notes.push('صار تعديل بعد الإنهاء');
             if (VIEW_ONLY && viewerInfo) notes.push(viewerInfo.local ? 'المعروض جرد هالجهاز، أحدث من السحابة' : `آخر تحديث ${liveTime(viewerInfo.updatedAt)}`);
+            if (navigator.onLine && VIEW_ONLY && liveJoined) notes.push('🟢 مباشر');
+            else if (!(VIEW_ONLY ? viewerLive : liveCfg).on) notes.push('التحديث التلقائي مطفي');
             if (!navigator.onLine) notes.push(VIEW_ONLY ? '📴 ما في نت' : '📴 ما في نت، والشغل محفوظ على الجهاز');
             document.getElementById('csNote').textContent = notes.join(' · ');
             document.getElementById('doneBtn').textContent = done ? '↩️ افتحه' : '✅ خلص الجرد';
@@ -57,7 +137,8 @@
 
         // ─── عرض فقط: قراءة من السحابة على الشاشة، بدون أي كتابة — لا عالسحابة ولا على ذاكرة الجهاز ───
         async function pullForViewer(manual) {
-            if (!VIEW_ONLY || viewerBusy) return;
+            if (!VIEW_ONLY) return;
+            if (viewerBusy) { viewerAgain = true; return; }
             if (!supabaseClient) { if (manual) showToast('ما في اتصال بالسحابة — تأكد من النت وافتح الصفحة من جديد', 'error'); return; }
             viewerBusy = true;
             const table = () => supabaseClient.from(SUPABASE_TABLE), branch = window.BRANCH_ID || 'gardens';
@@ -67,11 +148,13 @@
                     if (error) throw error;
                     if (!head || head.updated_at === viewerInfo.updatedAt) return;
                 }
-                const { data: row, error } = await table().select('payload, history, updated_at').eq('branch_id', branch).maybeSingle();
+                // الأرشيف كبير: بنجيبه أول مرة ومع الكبسة بس
+                const { data: row, error } = await table().select(manual || !viewerHistory ? 'payload, history, updated_at' : 'payload, updated_at').eq('branch_id', branch).maybeSingle();
                 if (error) throw error;
                 const p = row && payloadObj(row.payload);
                 if (!p || !p.data) { if (manual) showToast('ما في جرد بالسحابة لهالفرع', 'warning'); return; }
                 // جهازك وإنت قافل التعديل، وعليه شغل أحدث من السحابة: بيضل هو المعروض
+                if (p.live) viewerLive = { on: p.live.on !== false, every: Math.max(5, +p.live.every || 15) };
                 const stamp = p.timestamp || row.updated_at, mine = FORCE_VIEW_PARAM ? null : payloadObj(localStorage.getItem(window.LS_KEY)).timestamp;
                 const local = !!mine && new Date(mine) > new Date(stamp);
                 viewerInfo = { stamp: local ? mine : stamp, done: local ? getDone() : p.done || null, updatedAt: row.updated_at, local };
@@ -80,13 +163,17 @@
             } catch (e) {
                 console.error('Viewer update failed', e);
                 if (manual) showToast(navigator.onLine ? 'ما قدرت أوصل للسحابة — جرّب بعد شوي' : 'ما في نت على الجهاز', 'error');
-            } finally { viewerBusy = false; renderCountStatus(); }
+            } finally {
+                viewerBusy = false;
+                renderCountStatus();
+                if (viewerAgain) { viewerAgain = false; setTimeout(() => pullForViewer(false), 1000); }
+            }
         }
         function showCloudCopy(p, history) {
             clearCountInputs();
             itemExtras = cleanExtras(p.extras);
             batchFactors = Object.assign({}, batchDefaults, p.batchFactors);
-            viewerHistory = history || [];
+            viewerHistory = history || viewerHistory || [];
             systemData = p.systemData || {};
             loadSavedData(JSON.stringify(p));
             loadPreviousSnapshot();
@@ -112,7 +199,11 @@
         document.addEventListener('DOMContentLoaded', () => {
             renderCountStatus();
             ['online', 'offline'].forEach(ev => window.addEventListener(ev, renderCountStatus));
+            renderLiveCfg();
             if (!VIEW_ONLY) {
+                joinLive();
+                // طلعت من الصفحة أو سكّرت الموبايل: ارفع اللي ضل بدون ما نستنى
+                document.addEventListener('visibilitychange', () => { if (document.hidden && autoPushTimer && localStorage.getItem(window.LS_KEY)) { clearTimeout(autoPushTimer); autoPushTimer = null; autoPush().then(r => { if (r === 'failed') scheduleAutoPush(); }); } });
                 // رجع النت: ارفع اللي انعد بدونه (نفس قاعدة المزامنة الصامتة — ما بتبدّل شي على الجهاز)
                 window.addEventListener('online', () => setTimeout(() => syncWithCloud(true, true), 1500));
                 return;
@@ -126,7 +217,9 @@
             }
             const auto = () => { if (!document.hidden) pullForViewer(false); };
             setTimeout(auto, 800);
-            setInterval(auto, 60000);
+            const loop = () => setTimeout(() => { if (viewerLive.on) auto(); loop(); }, viewerLive.every * 1000);
+            loop();
+            joinLive(auto);
             document.addEventListener('visibilitychange', auto);
             window.addEventListener('online', auto);
         });

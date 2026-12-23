@@ -97,6 +97,12 @@
                 <button class="btn" onclick="exportToText()">📄 نص</button>
                 <button class="btn" onclick="copyAllToClipboard()">📋 نسخ</button>
             </div>
+            <div class="tools-group tools-controls live-cfg">
+                <h3>التحديث التلقائي</h3>
+                <label class="live-row"><span>شغّال</span><input type="checkbox" id="liveOn" onchange="saveLiveCfg()"></label>
+                <label class="live-row"><span>عندي: ارفع كل</span><select id="liveMine" onchange="saveLiveCfg()"><option value="5">5 ثواني</option><option value="10">10 ثواني</option><option value="30">30 ثانية</option><option value="60">دقيقة</option><option value="300">5 دقايق</option></select></label>
+                <label class="live-row"><span>صفحة المراجعة: حدّث كل</span><select id="liveTheirs" onchange="saveLiveCfg()"><option value="5">5 ثواني</option><option value="15">15 ثانية</option><option value="30">30 ثانية</option><option value="60">دقيقة</option><option value="300">5 دقايق</option></select></label>
+            </div>
             <div class="tools-group tools-controls">
                 <h3>النسخ الاحتياطي والنقل</h3>
                 <button class="btn" onclick="saveData()">💾 حفظ</button>
@@ -445,9 +451,7 @@
         <div id="cardSearchResults"></div>
         <div id="itemCard" style="display:none">
             <div class="ic-nav">
-                <button type="button" onclick="goCard(-1)">→ السابق</button>
                 <button type="button" class="ic-list" onclick="backToCardList()">☰ القائمة <small id="icardPos" dir="ltr"></small></button>
-                <button type="button" onclick="goCard(1)">التالي ←</button>
             </div>
             <div class="icard-name" id="icardName"></div>
             <div class="icard-sku" id="icardSku"></div>

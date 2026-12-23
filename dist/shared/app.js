@@ -110,7 +110,6 @@ function lockEditAgain() {
         // اسم ووحدة كل صنف من ملف المستويات (للعرض بس — ما بيدخل بأي حساب)، محفوظ لحاله لكل فرع
         const SYS_META_LS_KEY = 'sysMeta_' + (window.BRANCH_ID || 'gardens') + '_v1';
         let sysMeta = (() => { try { return JSON.parse(localStorage.getItem(SYS_META_LS_KEY)) || {}; } catch (e) { return {}; } })();
-        let autoSaveTimer = null;
         let isSorted = false;
         let originalRows = [];
         // minimum values per index
@@ -487,7 +486,7 @@ function lockEditAgain() {
             setInterval(flushSave, 30000);
             // نفس الفرع مفتوح بتبويب تاني وانحفظ منه شي: هالنسخة صارت قديمة، فمنعيد تحميلها بدل ما تكتب فوق الشغل الجديد
             window.addEventListener('storage', e => {
-                if (importInProgress) return;
+                if (importInProgress || FORCE_VIEW_PARAM) return; // صفحة المراجعة بتقرأ من السحابة بس
                 // أوزان العلب والتعليقات: بتتحدّث بدون إعادة تحميل
                 if (e.key === EXTRAS_LS_KEY) { itemExtras = loadExtras(); refreshExtrasUI(); return; }
                 if (e.key !== null && e.key !== window.LS_KEY) return;

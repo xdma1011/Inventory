@@ -79,6 +79,10 @@ body.review-only .db-row { cursor: default; }
 .csv-bar-label { display: none; }
 .csv-btn, .csv-btn.ing-toggle, body.dark .csv-btn.ing-toggle { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: none; }
 .csv-btn.ing-toggle.ing-on { background: var(--primary); color: var(--primary-ink); }
+.live-row { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.live-row input { width: 26px; height: 26px; accent-color: var(--primary); }
+.live-row select { flex: none; width: 130px !important; min-height: 42px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: 700 15px var(--font); }
+.live-row select:disabled { opacity: .5; }
 .tools-danger h3 { color: var(--neg); }
 body.view-only .csv-details { display: none; }
 
@@ -184,7 +188,7 @@ body.pad-open .card-search-wrap { position: static; }
 
 /* ─── البطاقة ─── */
 #itemCard, body.dark #itemCard { background: transparent; color: var(--ink); box-shadow: none; border-radius: 0; padding: 0; margin: 0; }
-.ic-nav { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 6px; }
+.ic-nav { display: grid; }
 .ic-nav button { min-height: 46px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; cursor: pointer; }
 .ic-nav button:active { background: var(--primary-soft); }
 .ic-nav small { color: var(--muted); font-weight: 600; font-size: 12px; }
@@ -310,7 +314,7 @@ body.pad-open .bottom-nav { display: none; }
 body.pad-open .op-bar:not(.anchored) { bottom: 0; }
 .pad-fab { background: var(--primary); color: var(--primary-ink); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
 
-/* أثناء الإدخال: السابق/القائمة/التالي بيختفوا عشان ما ينكبسوا بالغلط (ومكانهم بيضل، فالشاشة ما بتنط) */
+/* أثناء الإدخال: كبسة القائمة بتختفي عشان ما تنكبس بالغلط (ومكانهم بيضل، فالشاشة ما بتنط) */
 body.pad-open .ic-nav,
 #itemCard:has(.icard-row input:focus:not([readonly])) .ic-nav { visibility: hidden; }
 

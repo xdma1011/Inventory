@@ -96,23 +96,6 @@
             opBarTarget = null;
             restoreTempInputModes();
         }
-        // التالي بيمشي حسب الفلتر المختار. السابق بيرجع بترتيب الشيت، عشان تقدر ترجع لصنف لسا عادّه
-        function cardNeighbor(idx, dir) {
-            const n = inventoryData.length, f = dir < 0 && cardFilter === 'left' ? 'all' : cardFilter;
-            for (let i = idx + dir; i >= 0 && i < n; i += dir) if (passesCardFilter(i, f)) return i;
-            if (f === 'left') for (let i = 0; i < idx; i++) if (passesCardFilter(i, f)) return i; // اللي تخطّاهم بالأول
-            return null;
-        }
-        function goCard(dir) {
-            const next = cardIdx === null ? null : cardNeighbor(cardIdx, dir);
-            if (next === null) {
-                closePad();
-                showToast(dir < 0 ? 'هاد أول صنف' : cardFilter === 'left' ? '🎉 ما ضل أصناف بدها عد' : 'هاد آخر صنف', 'success');
-                return;
-            }
-            closePad();
-            openItemCard(next);
-        }
         // كبسة وحدة على خانة مقفلة: بنحكيله كيف تنفتح بدل ما يبين إنها معلّقة
         document.addEventListener('click', e => {
             const el = e.target;
@@ -681,7 +664,7 @@
         function scheduleExtrasSync() {
             extrasPending = true;
             clearTimeout(extrasSyncTimer);
-            extrasSyncTimer = setTimeout(() => syncWithCloud(true, true), 4000);
+            if (liveCfg.on) extrasSyncTimer = setTimeout(() => syncWithCloud(true, true), 4000);
         }
         const payloadObj = p => { try { return (typeof p === 'string' ? JSON.parse(p) : p) || {}; } catch (e) { return {}; } };
         function withExtras(payload) {
@@ -692,11 +675,12 @@
             delete p.extras;
             delete p.done;
             delete p.batchFactors;
+            delete p.live;
             return p;
         }
         // نسخة السحابة: الجرد + وقت الإنهاء + معاملات الباتش، عشان النواتج تطلع نفسها عند السوبر فايزر
         function cloudPayload(payload) {
-            const p = Object.assign({}, payloadObj(withExtras(payload)), { batchFactors });
+            const p = Object.assign({}, payloadObj(withExtras(payload)), { batchFactors, live: { on: liveCfg.on, every: liveCfg.theirs } });
             if (getDone()) p.done = getDone(); else delete p.done;
             return p;
         }
