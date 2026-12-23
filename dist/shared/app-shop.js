@@ -58,7 +58,7 @@
         const LS_KEY = "kitchen_inv_v3" + (OWN ? "_" + window.BRANCH_ID : "");
         function loadPrefs() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; } }
         function savePrefs() {
-            try { localStorage.setItem(LS_KEY, JSON.stringify({ target: TARGET, perBatch, minLevels, platesPerDay: PLATES, perPlate, trackCentral })); } catch (e) {}
+            try { localStorage.setItem(LS_KEY, JSON.stringify({ target: TARGET, perBatch, minLevels, platesPerDay: PLATES, perPlate, trackCentral, burjMins: 1 })); } catch (e) {}
         }
 
         /* أصنافي فقط: sku، الاسم، وحدة فوديكس، كمية احتياطية من آخر تقرير */
@@ -81,7 +81,7 @@
         const DEFAULT_MINS = OWN ? Object.fromEntries(OWN.map(x => [x.sku, x.min])) : {
             "sk-0037": 7000, "sk-0040": 5000, "sk-0041": 500, "sk-0042": 7500, "sk-0066": 500,
             "sk-0067": 750, "sk-0071": 20000, "sk-0073": 10000, "sk-0075": 7000, "sk-0091": 1000,
-            "sk-0092": 1000, "sk-0097": 6000, "sk-0099": 1500, "sk-0128": 100, "sk-0177": 150
+            "sk-0092": 1000, "sk-0097": 6000, "sk-0099": 1500, "sk-0128": 250, "sk-0177": 150
         };
         const RESTOCK = OWN ? Object.fromEntries(OWN.map(x => [x.sku, { type: "cartons", pack: x.pack }])) : {
             "sk-0066": { type: "fixed", amount: 500, label: "جم" },
@@ -93,7 +93,10 @@
             "sk-0091": { type: "topup", target: 3000 },
             "sk-0099": { type: "fixed", amount: 5, label: "كراتين" },
             "sk-0040": { type: "fixed", amount: 1, label: "كرتونة" },
-            "sk-0097": { type: "fixed", amount: 6, label: "كراتين" }
+            "sk-0097": { type: "fixed", amount: 6, label: "كراتين" },
+            "sk-0128": { type: "fixed", amount: 1, label: "كرتونة" },
+            "sk-0177": { type: "fixed", amount: 1, label: "كرتونة" },
+            "sk-0041": { type: "fixed", amount: 2, label: "كرتونة" }
         };
 
         const prefs = loadPrefs();
@@ -103,6 +106,8 @@
         const perPlate = Object.assign({}, OM_ALI_PER_PLATE, prefs.perPlate || {});
         const monthNeed = key => PLATES * MONTH_DAYS * (perPlate[key] ?? 0);
         const minLevels = Object.assign({}, DEFAULT_MINS, prefs.minLevels || {});
+        // حدود البرج الجديدة: مرة وحدة فوق المحفوظ القديم على الجهاز، وبعدها أي تعديل منك بيضل
+        if (!OWN && !prefs.burjMins) ["sk-0041", "sk-0128", "sk-0177"].forEach(k => { minLevels[k] = DEFAULT_MINS[k]; });
 
         // صحون المركزي (centralStockItems بملف data.js): قسم لحاله آخر الصفحة، وبرّا القائمة لحد ما تتشغّل.
         // حدودها بمفتاح خاص، عشان ما تختلط مع حدود نفس الصنف بفرع ثاني على نفس الجهاز

@@ -299,6 +299,7 @@ function supplierData(s, branch, qty) {
         if (have >= limit) return;
         const unit = unitLabel(it.unit), line = lines.find(l => l.sku === it.sku), b = it.buy || {};
         const buy = line ? cartonsTxt(Math.max(1, Math.round(line.target - have / line.perCarton))) // نفس حسبة رسالة الأهرام
+            : b.cartons ? cartonsTxt(b.cartons)
             : b.pack ? cartonsTxt(Math.ceil((limit - have) / b.pack))
             : supplierQty(b.add || (b.upTo || limit) - have, unit);
         rows.push({ name: it.name, have: supplierQty(q, unit), buy });

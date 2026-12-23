@@ -3,7 +3,8 @@ const SUPPLIER_BOXES = [
     { icon: '🏭', name: 'الأهرام', what: 'معالق وعلب', skus: ['sk-0040', 'sk-0097', 'sk-0099'] },
     { icon: '🍽️', name: 'RZ', what: 'صحون أم علي وبشاميل', skus: ['sk-0091', 'sk-0092'] },
     { icon: '🥕', name: 'الخضروات', what: 'جزر وبصل وكرفس', skus: ['sk-0037', 'sk-0073', 'sk-0075'] },
-    { icon: '🥜', name: 'الشعب', what: 'مكسرات', skus: ['sk-0062', 'sk-0063', 'sk-0064', 'sk-0065', 'sk-0066', 'sk-0067'] }
+    { icon: '🥜', name: 'الشعب', what: 'مكسرات', skus: ['sk-0062', 'sk-0063', 'sk-0064', 'sk-0065', 'sk-0066', 'sk-0067'] },
+    { icon: '🥣', name: 'البرج', what: 'علب شوربة ومهلبية وشوك', skus: ['sk-0177', 'sk-0128', 'sk-0041'] }
 ];
 // 2220 جم → 2.22 كجم
 function supplierQty(n, unit) {
@@ -39,7 +40,7 @@ function closeSupplierPopup() {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSupplierPopup(); });
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: `
 .sup-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
-@media (min-width: 700px) { .sup-tiles { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 700px) { .sup-tiles { grid-template-columns: repeat(5, 1fr); } }
 .sup-tile { display: grid; justify-items: start; align-content: start; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; color: var(--ink); font-family: var(--font); text-align: start; cursor: pointer; }
 .sup-tile .em { font-size: 22px; }
 .sup-tile b { font-size: 17px; font-weight: 800; }

@@ -74,7 +74,6 @@ body.view-only .save-pill { display: none; }
 .csv-bar-label { display: none; }
 .csv-btn, .csv-btn.ing-toggle, body.dark .csv-btn.ing-toggle { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: none; }
 .csv-btn.ing-toggle.ing-on { background: var(--primary); color: var(--primary-ink); }
-.tools-danger { border-top: 1px solid var(--line); }
 .tools-danger h3 { color: var(--neg); }
 body.view-only .csv-details { display: none; }
 

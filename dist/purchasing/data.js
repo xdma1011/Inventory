@@ -4,7 +4,7 @@
 
 // plateGrams = غرامات الصنف بصحن أم علي الواحد (حسب مدير المطعم) — الحسبة: صحون اليوم × غرامات الصحن × 30 يوم
 
-// buy = كم تشتري لما ينزل الصنف عن حده (لمربعات الموردين): add كمية ثابتة، upTo كمّل لهالكمية، pack كراتين بهالحجم. بدونها: بيرجّعك للحد
+// buy = كم تشتري لما ينزل الصنف عن حده (لمربعات الموردين): add كمية ثابتة، upTo كمّل لهالكمية، pack كراتين بهالحجم، cartons عدد كراتين ثابت. بدونها: بيرجّعك للحد
 // (نفس أرقام RESTOCK بـ shared/app-shop.js — عدّل المكانين)
 
 // ─── رسائل الطلبيات الجاهزة للنسخ (واتساب) ───
@@ -57,7 +57,7 @@ const PURCHASING_BRANCHES = {
         items: [
             { sku: 'sk-0037', name: 'جزر', unit: 'G', min: 5000, supplier: 'سوق مركزي', location: 'سوق مركزي' },
             { sku: 'sk-0040', name: 'معالق - ملاعق', unit: 'PC', min: 8000, supplier: 'الأهرام', location: 'توصيل', filter: 'معالق ملاعق' },
-            { sku: 'sk-0041', name: 'شوك', unit: 'PC', min: 2000, supplier: 'البرج', location: 'الجاردنز' },
+            { sku: 'sk-0041', name: 'شوك', unit: 'PC', min: 500, buy: { cartons: 2 }, supplier: 'البرج', location: 'الجاردنز' },
             { sku: 'sk-0062', name: 'بندق', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 5 },
             { sku: 'sk-0063', name: 'جوز هند', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 10 },
             { sku: 'sk-0064', name: 'لوز', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 8 },
@@ -71,8 +71,8 @@ const PURCHASING_BRANCHES = {
             { sku: 'sk-0092', name: 'صحن بشاميل فاضي', unit: 'PC', min: null, supplier: 'RZ', location: 'توصيل' },
             { sku: 'sk-0097', name: 'علبة الشطة والدقة ارنون', unit: 'PC', min: 6000, supplier: 'الأهرام', location: 'توصيل' },
             { sku: 'sk-0099', name: 'علبة كمالة', unit: 'PC', min: 2000, supplier: 'الأهرام', location: 'توصيل' },
-            { sku: 'sk-0128', name: 'علبة شوربة فاضي', unit: 'PC', min: 250, supplier: 'هيثم صالح', location: 'مرج الحمام' },
-            { sku: 'sk-0177', name: 'علب مهلبية', unit: 'PC', min: 252, supplier: 'هيثم صالح', location: 'مرج الحمام' },
+            { sku: 'sk-0128', name: 'علبة شوربة فاضي', unit: 'PC', min: 250, buy: { cartons: 1 }, supplier: 'البرج', location: 'الجاردنز' },
+            { sku: 'sk-0177', name: 'علب مهلبية', unit: 'PC', min: 150, buy: { cartons: 1 }, supplier: 'البرج', location: 'الجاردنز' },
             { sku: 'sk-0147', name: 'اكياس صغير', unit: 'KG', min: 80, supplier: 'هيثم صالح', location: 'مرج الحمام' }
         ],
         orders: [ahramOrder('الجاردنز', [
@@ -88,9 +88,9 @@ const PURCHASING_BRANCHES = {
         items: [
             { sku: 'sk-0099', name: 'علبة كمالة', unit: 'PC', min: 1000, supplier: 'الأهرام', location: 'توصيل' },
             { sku: 'sk-0040', name: 'ملاعق', unit: 'PC', min: 4000, supplier: 'الأهرام', location: 'توصيل', filter: 'معالق ملاعق' },
-            { sku: 'sk-0041', name: 'شوك', unit: 'PC', min: 2000, supplier: '', location: '' },
-            { sku: 'sk-0128', name: 'علبة شوربة', unit: 'PC', min: 250, supplier: '', location: '' },
-            { sku: 'sk-0177', name: 'علبة مهلبية فاضية', unit: 'PC', min: 200, supplier: '', location: '' }
+            { sku: 'sk-0041', name: 'شوك', unit: 'PC', min: 500, buy: { cartons: 2 }, supplier: 'البرج', location: 'الجاردنز' },
+            { sku: 'sk-0128', name: 'علبة شوربة', unit: 'PC', min: 250, buy: { cartons: 1 }, supplier: 'البرج', location: 'الجاردنز' },
+            { sku: 'sk-0177', name: 'علبة مهلبية فاضية', unit: 'PC', min: 150, buy: { cartons: 1 }, supplier: 'البرج', location: 'الجاردنز' }
         ],
         orders: [ahramOrder('مرج الحمام', [
             { sku: 'sk-0040', target: 4, ...AHRAM_SPOONS },

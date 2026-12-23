@@ -74,6 +74,10 @@
             <div class="tools-search-wrap">
                 <input type="text" id="toolsSearchInput" placeholder="🔍 بحث عن كبسة... (مثلاً: استيراد)" oninput="filterToolsButtons()" autocomplete="off">
             </div>
+            <div class="tools-group tools-controls tools-danger">
+                <h3>حذف</h3>
+                <button class="btn btn-danger edit-only" type="button" data-search="delete مسح" onclick="confirmClearAll()">🗑️ مسح كل الجرد</button>
+            </div>
             <div class="tools-group">
                 <h3>الفروقات</h3>
                 <button class="btn" type="button" onclick="exportDiffPhoto('download')">🖼️ تنزيل صورة الفروقات</button>
@@ -122,10 +126,6 @@
                 <summary>📥 ملفات فوديكس لكل شيت لحاله</summary>
                 <div class="csv-bar" id="csvBar"><!-- يُملأ ديناميكياً من countSheets --></div>
             </details>
-            <div class="tools-group tools-controls tools-danger">
-                <h3>حذف</h3>
-                <button class="btn btn-danger edit-only" type="button" data-search="delete مسح" onclick="confirmClearAll()">🗑️ مسح كل الجرد</button>
-            </div>
         </div>
 
         <!-- جدول الفروقات (الافتراضي) أو جدول الجرد الكامل -->
