@@ -4,155 +4,73 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>نظام جرد المطعم</title>
+<script>
+    // دايماً آخر نسخة من الألوان المشتركة
+    document.write('<link rel="stylesheet" href="shared/tokens.css?v=' + Date.now() + '">');
+</script>
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap');
-
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
-        font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
-        background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+        font-family: var(--font);
+        background: var(--bg);
+        color: var(--ink);
         min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
+        padding: 28px 16px;
     }
 
-    .home {
-        width: 100%;
-        max-width: 1100px;
-    }
+    .home { max-width: 720px; margin: 0 auto; }
+    .home h1 { font-size: 26px; font-weight: 800; }
+    .home h2 { font-size: 14px; font-weight: 700; color: var(--muted); margin: 24px 2px 10px; }
 
-    .home-header {
-        text-align: center;
-        color: #fff;
-        margin-bottom: 40px;
-    }
-
-    .home-header h1 {
-        font-size: 30px;
-        font-weight: 900;
-        letter-spacing: 0.5px;
-    }
-
-    .home-header p {
-        margin-top: 10px;
-        font-size: 14px;
-        opacity: 0.7;
-    }
-
-    .cards {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-        max-width: 720px;
-        margin: 0 auto;
-    }
+    .cards { display: grid; gap: 10px; }
 
     .card {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        gap: 8px;
-        background: #f8f9fa;
+        gap: 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
         border-radius: 16px;
-        padding: 22px 14px;
+        padding: 14px 16px;
+        color: inherit;
         text-decoration: none;
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-        border-top: 4px solid var(--accent);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: var(--shadow);
+        transition: border-color .15s ease;
     }
+    .card:hover, .card:focus-visible { border-color: var(--primary); outline: none; }
+    .card:active { background: var(--surface-2); }
+    .card .icon { flex: 0 0 48px; height: 48px; display: grid; place-items: center; font-size: 25px; background: var(--primary-soft); border-radius: 12px; }
+    .card b { display: block; font-size: 16.5px; font-weight: 700; }
+    .card small { display: block; font-size: 13px; line-height: 1.6; color: var(--muted); }
+    .card::after { content: '‹'; margin-inline-start: auto; font-size: 22px; color: var(--muted); }
 
-    .card:hover {
-        transform: translateY(-6px);
-        box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55);
-    }
-
-    .card .icon {
-        font-size: 34px;
-        line-height: 1;
-    }
-
-    .card h2 {
-        font-size: 17px;
-        text-align: center;
-        font-weight: 900;
-        color: #212121;
-    }
-
-    .card p {
-        font-size: 12.5px;
-        color: #607d8b;
-        text-align: center;
-    }
-
-    .card-gardens { --accent: #2e7d32; }
-    .card-marj    { --accent: #1565c0; }
-    .card-central { --accent: #8e24aa; }
-    .card-transfer{ --accent: #00838f; }
-    .card-purchasing{ --accent: #ef6c00; }
-    .card-platetx{ --accent: #6d4c41; }
-
-    @media (max-width: 760px) {
-        body { padding: 16px 12px; }
-        .home-header { margin-bottom: 24px; }
-        .cards { gap: 10px; }
-        .card { padding: 16px 8px; gap: 6px; border-radius: 14px; }
-        .card .icon { font-size: 28px; }
-        .card h2 { font-size: 14.5px; }
-        .card p { font-size: 11px; }
-        .home-header h1 { font-size: 24px; }
+    @media (min-width: 640px) {
+        body { padding-top: 56px; }
+        .cards { grid-template-columns: 1fr 1fr; }
     }
 </style>
 </head>
 <body>
+<script>try { if (localStorage.getItem('darkMode_v1') === '1') document.body.classList.add('dark'); } catch (e) {}</script>
 
-<div class="home">
-    <div class="home-header">
-        <h1>نظام جرد المطعم</h1>
-        <p>اختر الفرع أو الأداة التي تريد الدخول إليها</p>
-    </div>
+<main class="home">
+    <h1>نظام جرد المطعم</h1>
 
+    <h2>الفروع</h2>
     <div class="cards">
-        <a class="card card-gardens" href="gardens/index.html">
-            <div class="icon">🌿</div>
-            <h2>فرع الجاردنز</h2>
-            <p>جرد ومتابعة مخزون فرع الجاردنز</p>
-        </a>
-
-        <a class="card card-platetx" href="transfer/index.html">
-            <div class="icon">🚚</div>
-            <h2>تحويل الصحون والتعبئة</h2>
-            <p>ملف تحويل جاهز لفوديكس يغطي النقص بالكرتونة والربطة</p>
-        </a>
-
-        <a class="card card-marj" href="marj/index.html">
-            <div class="icon">🏙️</div>
-            <h2>فرع مرج الحمام</h2>
-            <p>جرد ومتابعة مخزون فرع مرج الحمام</p>
-        </a>
-
-        <a class="card card-central" href="central/index.html">
-            <div class="icon">🏬</div>
-            <h2>المركزي</h2>
-            <p>جرد المستودع المركزي</p>
-        </a>
-
-        <a class="card card-transfer" href="branch-transfer.html">
-            <div class="icon">🔄</div>
-            <h2>المنقولات بين الفروع</h2>
-            <p>نقل المخزون بين الفروع</p>
-        </a>
-
-        <a class="card card-purchasing" href="purchasing/index.html">
-            <div class="icon">🛒</div>
-            <h2>المشتريات</h2>
-            <p>متابعة الحدود الدنيا والموردين لكل الفروع</p>
-        </a>
+        <a class="card" href="gardens/index.html"><span class="icon">🌿</span><span><b>الجاردنز</b><small>جرد ومتابعة المخزون</small></span></a>
+        <a class="card" href="marj/index.html"><span class="icon">🏙️</span><span><b>مرج الحمام</b><small>جرد ومتابعة المخزون</small></span></a>
+        <a class="card" href="central/index.html"><span class="icon">🏬</span><span><b>المركزي</b><small>جرد المستودع المركزي</small></span></a>
     </div>
-</div>
 
+    <h2>الأدوات</h2>
+    <div class="cards">
+        <a class="card" href="purchasing/index.html"><span class="icon">🛒</span><span><b>المشتريات</b><small>الحدود الدنيا والموردين لكل الفروع</small></span></a>
+        <a class="card" href="transfer/index.html"><span class="icon">🚚</span><span><b>تحويل الصحون والتعبئة</b><small>ملف تحويل جاهز لفوديكس</small></span></a>
+        <a class="card" href="branch-transfer.html"><span class="icon">🔄</span><span><b>المنقولات بين الفروع</b><small>نقل المخزون بين الفروع</small></span></a>
+    </div>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="shared/supabase-client.js"></script>

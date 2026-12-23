@@ -1445,36 +1445,36 @@
         }
 
   #shopTab{
-    --bg:#F6F2E9; --card:#FFFFFF; --ink:#25201A; --soft:#8A7E70; --line:#EBE3D5;
+    --card:#FFFFFF; --soft:#8A7E70; 
     --green:#3E7A44; --green-deep:#2C5631; --green-tint:#E7F1E6;
     --amber:#B0731A; --amber-tint:#FBEFD9;
     --red:#C24334; --red-tint:#FBE7E3;
     --saffron:#E8A93D; --r:18px;
     background:var(--bg); color:var(--ink);
-    font-family:"Rubik","Baloo Bhaijaan 2",-apple-system,"Segoe UI",Tahoma,sans-serif;
+    font-family:var(--font);
     line-height:1.65; padding-bottom:60px; font-size:15px;
     min-height:100vh;
   }
   #shopTab .wrap{max-width:560px;margin:0 auto;padding:0 14px}
-  #shopTab h1,#shopTab h2,#shopTab h3{font-family:"Baloo Bhaijaan 2","Rubik",sans-serif}
+  #shopTab h1,#shopTab h2,#shopTab h3{font-family:var(--font)}
   #shopTab .shop-header{background:var(--green-deep);color:#F6F2E9;padding:16px 0 48px;border-radius:0 0 28px 28px}
   #shopTab .head{max-width:560px;margin:0 auto;padding:0 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
   #shopTab .head h1{font-size:22px;font-weight:800}
   #shopTab .head p{font-size:12px;opacity:.85}
-  #shopTab .src-pill{background:rgba(255,255,255,.15);border:1.5px dashed rgba(255,255,255,.55);color:#fff;border-radius:14px;padding:8px 14px;font-size:12px;font-weight:700;white-space:nowrap;font-family:"Baloo Bhaijaan 2",sans-serif}
+  #shopTab .src-pill{background:rgba(255,255,255,.15);border:1.5px dashed rgba(255,255,255,.55);color:#fff;border-radius:14px;padding:8px 14px;font-size:12px;font-weight:700;white-space:nowrap;font-family:var(--font)}
   #shopTab .file-note{font-size:12px;color:var(--soft);margin:10px 4px 0;text-align:center}
   #shopTab .file-note.ok{color:var(--green-deep);font-weight:700}
   #shopTab .file-note.err{color:var(--red);font-weight:700}
   #shopTab .buybox{margin-top:-34px;background:var(--card);border:2px solid var(--red);border-radius:var(--r);box-shadow:0 6px 18px rgba(194,67,52,.14);overflow:hidden}
   #shopTab .buybox .bb-head{background:var(--red);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   #shopTab .buybox .bb-head h2{font-size:17px;font-weight:800;flex:1;min-width:150px}
-  #shopTab .buybox .bb-head input{width:64px;padding:6px;border:none;border-radius:10px;text-align:center;font-size:16px;font-weight:800;font-family:"Rubik",sans-serif;color:var(--ink)}
+  #shopTab .buybox .bb-head input{width:64px;padding:6px;border:none;border-radius:10px;text-align:center;font-size:16px;font-weight:800;font-family:var(--font);color:var(--ink)}
   #shopTab .buybox .bb-head .lbl{font-size:12px;font-weight:600;opacity:.9}
   #shopTab .buybox ul{list-style:none;padding:6px 16px;margin:0}
   #shopTab .buybox li{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
   #shopTab .buybox li:last-child{border-bottom:none}
-  #shopTab .buybox li b{font-weight:700;font-family:"Baloo Bhaijaan 2",sans-serif}
-  #shopTab .buybox li .have{display:block;font-size:11.5px;color:var(--soft);font-family:"Rubik",sans-serif;font-weight:400}
+  #shopTab .buybox li b{font-weight:700;font-family:var(--font)}
+  #shopTab .buybox li .have{display:block;font-size:11.5px;color:var(--soft);font-family:var(--font);font-weight:400}
   #shopTab .buybox .qb{color:var(--red);font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
   #shopTab .buybox .allok{padding:16px;color:var(--green-deep);font-weight:700;font-size:14.5px;text-align:center}
   #shopTab .buybox .bb-foot{background:var(--red-tint);padding:9px 16px;font-size:12.5px;font-weight:600;color:var(--red)}
@@ -1490,7 +1490,7 @@
   #shopTab .buybox.other .bb-foot{background:var(--amber-tint);color:var(--amber)}
   #shopTab .chips{position:sticky;top:44px;z-index:20;background:var(--bg);padding:12px 0 10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
   #shopTab .chips::-webkit-scrollbar{display:none}
-  #shopTab .chip{flex:0 0 auto;background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:7px 15px;font-size:13.5px;font-weight:600;color:var(--ink);text-decoration:none;font-family:"Baloo Bhaijaan 2",sans-serif}
+  #shopTab .chip{flex:0 0 auto;background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:7px 15px;font-size:13.5px;font-weight:600;color:var(--ink);text-decoration:none;font-family:var(--font)}
   #shopTab .chip:active{background:var(--green-tint)}
   #shopTab .chip .c{color:var(--soft);font-size:12px}
   #shopTab section{margin-top:22px;scroll-margin-top:110px}
@@ -1500,22 +1500,22 @@
   #shopTab .sec-title .count{background:var(--green-tint);color:var(--green-deep);font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px}
   #shopTab .item{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px;margin-bottom:10px;position:relative}
   #shopTab .item.bottleneck{border:2px solid var(--red)}
-  #shopTab .crown{position:absolute;top:-10px;inset-inline-start:14px;background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;font-family:"Baloo Bhaijaan 2",sans-serif}
+  #shopTab .crown{position:absolute;top:-10px;inset-inline-start:14px;background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;font-family:var(--font)}
   #shopTab .row1{display:flex;justify-content:space-between;align-items:center;gap:10px}
-  #shopTab .iname{font-size:16px;font-weight:700;font-family:"Baloo Bhaijaan 2",sans-serif}
+  #shopTab .iname{font-size:16px;font-weight:700;font-family:var(--font)}
   #shopTab .iqty{font-size:12.5px;color:var(--soft)}
   #shopTab .iqty b{color:var(--ink)}
-  #shopTab .badge{font-size:11.5px;font-weight:700;padding:4px 11px;border-radius:999px;white-space:nowrap;font-family:"Baloo Bhaijaan 2",sans-serif}
+  #shopTab .badge{font-size:11.5px;font-weight:700;padding:4px 11px;border-radius:999px;white-space:nowrap;font-family:var(--font)}
   #shopTab .b-ok{background:var(--green-tint);color:var(--green-deep)}
   #shopTab .b-warn{background:var(--amber-tint);color:var(--amber)}
   #shopTab .b-buy{background:var(--red-tint);color:var(--red)}
-  #shopTab input[type=number]{font-family:"Rubik",sans-serif;font-size:15px;font-weight:700;color:var(--ink);width:74px;padding:7px 5px;border:1.5px solid var(--line);border-radius:12px;background:#fff;text-align:center}
+  #shopTab input[type=number]{font-family:var(--font);font-size:15px;font-weight:700;color:var(--ink);width:74px;padding:7px 5px;border:1.5px solid var(--line);border-radius:12px;background:#fff;text-align:center}
   #shopTab input[type=number]:focus{outline:2px solid var(--saffron);border-color:transparent}
   #shopTab input.locked{background:var(--bg);color:var(--soft);border-style:dashed;cursor:pointer}
   #shopTab input.locked:focus{outline:none}
   #shopTab .lock-hint{font-size:10.5px;color:var(--soft)}
   #shopTab .calc-row{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--soft);flex-wrap:wrap}
-  #shopTab .batches{display:flex;align-items:baseline;gap:5px;margin-inline-start:auto;font-family:"Baloo Bhaijaan 2",sans-serif}
+  #shopTab .batches{display:flex;align-items:baseline;gap:5px;margin-inline-start:auto;font-family:var(--font)}
   #shopTab .batches b{font-size:26px;font-weight:800;line-height:1}
   #shopTab .batches small{font-size:11.5px;color:var(--soft)}
   #shopTab .gauge{height:8px;background:var(--bg);border-radius:999px;margin-top:10px;overflow:hidden}

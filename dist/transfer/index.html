@@ -4,37 +4,42 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>تحويل الصحون والتعبئة</title>
+<script>
+    // دايماً آخر نسخة من الألوان المشتركة
+    document.write('<link rel="stylesheet" href="../shared/tokens.css?v=' + Date.now() + '">');
+</script>
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; background: #10131a; color: #eceff1; min-height: 100vh; padding: 20px 16px 60px; }
+    body { font-family: var(--font); background: var(--bg); color: var(--ink); min-height: 100vh; padding: 20px 16px 60px; }
     .wrap { max-width: 720px; margin: 0 auto; }
     .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 10px; }
-    .top-bar h1 { font-size: 20px; font-weight: 900; }
-    .top-bar a { color: #90a4ae; text-decoration: none; font-size: 13px; white-space: nowrap; }
-    .panel { background: #171a21; border: 1px solid #262a34; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
-    .upload-btn { display: block; text-align: center; background: #263238; color: #fff; border: 1px dashed #546e7a; border-radius: 10px; padding: 12px 14px; font-size: 14px; cursor: pointer; }
-    .note { font-size: 12.5px; color: #90a4ae; margin-top: 8px; line-height: 1.7; }
-    .note.ok { color: #66bb6a; } .note.err { color: #ef5350; }
-    .rule { font-size: 12.5px; color: #90a4ae; line-height: 1.8; }
-    .rule b { color: #eceff1; }
-    .item { background: #171a21; border: 1px solid #262a34; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
-    .item.go { border-color: #00838f; }
+    .top-bar h1 { font-size: 20px; font-weight: 800; }
+    .top-bar a { color: var(--muted); text-decoration: none; font-size: 13px; white-space: nowrap; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+    .upload-btn { display: block; text-align: center; background: var(--surface-2); color: var(--ink); border: 1px dashed var(--primary); border-radius: 10px; padding: 12px 14px; font-size: 14px; cursor: pointer; }
+    .note { font-size: 12.5px; color: var(--muted); margin-top: 8px; line-height: 1.7; }
+    .note.ok { color: var(--pos); } .note.err { color: var(--neg); }
+    .rule { font-size: 12.5px; color: var(--muted); line-height: 1.8; }
+    .rule b { color: var(--ink); }
+    .item { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+    .item.go { border-color: var(--primary); }
     .item-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .iname { font-size: 15px; font-weight: 700; }
-    .isku { display: block; font-size: 11px; color: #78909c; font-weight: 400; }
+    .isku { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
     .stepper { display: flex; align-items: center; gap: 8px; }
-    .stepper button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid #37474f; background: #263238; color: #fff; font-size: 18px; cursor: pointer; }
-    .stepper .n { min-width: 70px; text-align: center; font-size: 15px; font-weight: 900; }
-    .lines { margin-top: 10px; font-size: 13px; color: #b0bec5; line-height: 1.9; }
-    .lines b { color: #eceff1; }
-    .neg { color: #ef5350 !important; } .pos { color: #81c784 !important; }
-    .with { font-size: 12.5px; color: #4dd0e1; margin-top: 4px; }
-    .dl-btn { width: 100%; background: #00838f; color: #fff; border: none; border-radius: 12px; padding: 14px; font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; }
-    .dl-btn:disabled { background: #37474f; color: #90a4ae; cursor: default; }
-    .empty { text-align: center; color: #78909c; padding: 20px 0; font-size: 14px; }
+    .stepper button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font-size: 18px; cursor: pointer; }
+    .stepper .n { min-width: 70px; text-align: center; font-size: 15px; font-weight: 800; }
+    .lines { margin-top: 10px; font-size: 13px; color: var(--muted); line-height: 1.9; }
+    .lines b { color: var(--ink); }
+    .neg { color: var(--neg) !important; } .pos { color: var(--pos) !important; }
+    .with { font-size: 12.5px; color: var(--primary); margin-top: 4px; }
+    .dl-btn { width: 100%; background: var(--primary); color: var(--primary-ink); border: none; border-radius: 12px; padding: 14px; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .dl-btn:disabled { background: var(--surface-2); color: var(--muted); cursor: default; }
+    .empty { text-align: center; color: var(--muted); padding: 20px 0; font-size: 14px; }
 </style>
 </head>
 <body>
+<script>try { if (localStorage.getItem('darkMode_v1') === '1') document.body.classList.add('dark'); } catch (e) {}</script>
 <div class="wrap">
     <div class="top-bar">
         <h1>🚚 تحويل الصحون والتعبئة</h1>

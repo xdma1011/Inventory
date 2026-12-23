@@ -1,0 +1,45 @@
+/* ═══════════ هوية الألوان والخط — مشتركة بين كل صفحات النظام ═══════════
+   لتغيير لون بكل الموقع: عدّل هون بس. النهاري فوق، والليلي تحت. */
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --font: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+    --bg: #f2f5f1;
+    --surface: #ffffff;
+    --surface-2: #e9eee8;
+    --ink: #1b2520;
+    --muted: #566359;
+    --line: #d5ddd4;
+    --line-strong: #a9b6ab;
+    --primary: #1f5f43;       /* الكبسة المهمة والتبويب المفتوح */
+    --primary-ink: #ffffff;
+    --primary-soft: #dfece4;
+    --neg: #b3261e;           /* نقص / حذف */
+    --neg-soft: #fbe8e6;
+    --pos: #1c6b3d;           /* زيادة / مطابق */
+    --pos-soft: #e1f1e6;
+    --warn: #8f4a00;          /* تنبيه */
+    --warn-soft: #fdeed8;
+    --shadow: 0 1px 2px rgba(27, 37, 32, .06), 0 4px 14px rgba(27, 37, 32, .06);
+}
+
+body.dark {
+    color-scheme: dark;
+    --bg: #101512;
+    --surface: #19201c;
+    --surface-2: #242d28;
+    --ink: #e6ece8;
+    --muted: #a3b3a9;
+    --line: #323d37;
+    --line-strong: #56655c;
+    --primary: #74c69d;
+    --primary-ink: #0c1f15;
+    --primary-soft: #1f3a2d;
+    --neg: #ff9f96;
+    --neg-soft: #43211f;
+    --pos: #8fd6a8;
+    --pos-soft: #1b3727;
+    --warn: #ffbf75;
+    --warn-soft: #3f2d14;
+    --shadow: none;
+}
