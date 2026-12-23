@@ -65,6 +65,7 @@
                 accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
             <button class="btn btn-strong" type="button" onclick="sendDiffWhatsApp()">💬 الفروق للسوبر فايزر</button>
             <button class="btn" type="button" onclick="sendNegativesWhatsApp()">⚠️ السوالب للسوبر فايزر</button>
+            <button class="btn edit-only" type="button" onclick="copyReviewLink()" title="رابط بيفتح الفروقات للمراجعة بس، بدون تعديل">👁️ نسخ رابط المراجعة</button>
             <button class="btn edit-only" type="button" onclick="exportForFoodics()" title="ينزّل ملف CSV وملف Excel ويفتح صفحة الجرد بفوديكس">📦 الجرد لفودكس</button>
             <button class="btn edit-only" type="button" onclick="confirmNewInventory()">🆕 جرد جديد</button>
         </div>
@@ -83,7 +84,6 @@
                 <button class="btn" type="button" onclick="exportDiffPhoto('download')">🖼️ تنزيل صورة الفروقات</button>
                 <button class="btn" type="button" id="diffShareBtn" style="display:none" onclick="exportDiffPhoto('share')">📤 مشاركة الفروق</button>
                 <button class="btn" type="button" onclick="openOddModal()">🚩 أرقام غير منطقية</button>
-                <button class="btn edit-only" type="button" onclick="shareViewLink()">👁️ رابط السوبر فايزر</button>
             </div>
             <div class="tools-group tools-controls">
                 <h3>الباركود</h3>

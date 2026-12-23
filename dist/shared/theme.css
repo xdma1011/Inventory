@@ -51,6 +51,11 @@ body.view-only .view-only-badge { background: var(--warn-soft); border-color: va
 .btn-toggle, body.dark .btn-toggle { min-height: 40px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
 .btn-toggle.active, body.dark .btn-toggle.active { background: var(--primary-soft); color: var(--ink); border-color: var(--primary); }
 body.view-only .save-pill { display: none; }
+/* رابط المراجعة (?view=1): الفروقات بس، بلا كبسات */
+body.review-only :is(.toggle-row, .main-actions, .tools-panel, .bottom-nav, .main-tabs, .odd-cfg) { display: none !important; }
+body.review-only { padding-bottom: 16px; }
+body.review-only .db-row { cursor: default; }
+.review-tag { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 700; }
 .save-pill, body.dark .save-pill:not(.bad) { background: transparent; color: var(--pos); font-size: 12px; margin-inline-start: auto; }
 .save-pill.bad { background: var(--neg); color: var(--surface); }
 

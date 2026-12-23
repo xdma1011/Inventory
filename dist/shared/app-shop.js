@@ -3,6 +3,7 @@
 
     /* ═══════════ تبويب المشتريات — معزول بالكامل عن صفحة الجرد ═══════════ */
     function switchMainTab(which) {
+        if (FORCE_VIEW_PARAM) which = 'inv'; // رابط المراجعة: الفروقات بس
         const inv = document.querySelector('.container');
         const shop = document.getElementById('shopTab');
         const cards = document.getElementById('cardsTab');
@@ -20,7 +21,7 @@
             const b = document.getElementById(id);
             if (b) b.classList.toggle('active', id === 'bn-' + which);
         });
-        try { localStorage.setItem((window.BRANCH_ID==='marj'?'activeTab_marj_v1':'activeTab_v1'), which); } catch (e) {}
+        if (!FORCE_VIEW_PARAM) try { localStorage.setItem((window.BRANCH_ID==='marj'?'activeTab_marj_v1':'activeTab_v1'), which); } catch (e) {}
         if (which === 'shop' && window.refreshShopTab) window.refreshShopTab();
         if (which === 'cards') refreshOpenCard(); // ممكن الصنف تعدّل من الجدول
         if (which === 'inv') applyInvView();
@@ -58,18 +59,18 @@
         const LS_KEY = "kitchen_inv_v3" + (OWN ? "_" + window.BRANCH_ID : "");
         function loadPrefs() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; } }
         function savePrefs() {
-            try { localStorage.setItem(LS_KEY, JSON.stringify({ target: TARGET, perBatch, minLevels, platesPerDay: PLATES, perPlate, trackCentral, burjMins: 1 })); } catch (e) {}
+            try { localStorage.setItem(LS_KEY, JSON.stringify({ target: TARGET, perBatch, minLevels, platesPerDay: PLATES, perPlate, trackCentral, burjMins: 1, nutMins: 1 })); } catch (e) {}
         }
 
-        /* أصنافي فقط: sku، الاسم، وحدة فوديكس، كمية احتياطية من آخر تقرير */
-        const CATALOG = OWN ? OWN.map(x => [x.sku, x.name, x.unit, null]) : [
-            ["sk-0037", "جزر", "G", 4960], ["sk-0040", "معالق", "PC", 8278], ["sk-0041", "شوك", "PC", 660],
-            ["sk-0042", "طبق كشري", "PC", -568], ["sk-0062", "بندق", "G", 600], ["sk-0063", "جوز هند", "G", 2225],
-            ["sk-0064", "لوز", "G", 660], ["sk-0065", "كاجو", "G", 755], ["sk-0066", "فستق حلبي", "G", 463],
-            ["sk-0067", "صنوبر", "G", 585], ["sk-0071", "لحمة مفرومة", "G", -500], ["sk-0073", "بصل خام", "G", -4070],
-            ["sk-0075", "كرفس", "G", 13420], ["sk-0091", "صحن ام علي", "PC", 11], ["sk-0092", "صحن باشميل", "PC", -45],
-            ["sk-0097", "علبة الشطة والدقة", "PC", 15100], ["sk-0099", "علبة صوص الكشري كمالة", "PC", 5060],
-            ["sk-0128", "علبة شوربة", "PC", 85], ["sk-0177", "علبة مهلبية", "PC", 99]
+        /* أصنافي فقط: sku، الاسم، وحدة فوديكس — الكميات من ملف فوديكس المرفوع بس */
+        const CATALOG = OWN ? OWN.map(x => [x.sku, x.name, x.unit]) : [
+            ["sk-0037", "جزر", "G"], ["sk-0040", "معالق", "PC"], ["sk-0041", "شوك", "PC"],
+            ["sk-0042", "طبق كشري", "PC"], ["sk-0062", "بندق", "G"], ["sk-0063", "جوز هند", "G"],
+            ["sk-0064", "لوز", "G"], ["sk-0065", "كاجو", "G"], ["sk-0066", "فستق حلبي", "G"],
+            ["sk-0067", "صنوبر", "G"], ["sk-0071", "لحمة مفرومة", "G"], ["sk-0073", "بصل خام", "G"],
+            ["sk-0075", "كرفس", "G"], ["sk-0091", "صحن ام علي", "PC"], ["sk-0092", "صحن باشميل", "PC"],
+            ["sk-0097", "علبة الشطة والدقة", "PC"], ["sk-0099", "علبة صوص الكشري كمالة", "PC"],
+            ["sk-0128", "علبة شوربة", "PC"], ["sk-0177", "علبة مهلبية", "PC"]
         ];
 
         const OM_ALI_DEFAULTS = { "بندق": 270, "جوز هند": 225, "لوز": 160, "كاجو": 160 };
@@ -80,7 +81,7 @@
 
         const DEFAULT_MINS = OWN ? Object.fromEntries(OWN.map(x => [x.sku, x.min])) : {
             "sk-0037": 7000, "sk-0040": 5000, "sk-0041": 500, "sk-0042": 7500, "sk-0066": 500,
-            "sk-0067": 750, "sk-0071": 20000, "sk-0073": 10000, "sk-0075": 7000, "sk-0091": 1000,
+            "sk-0067": 1000, "sk-0071": 20000, "sk-0073": 10000, "sk-0075": 7000, "sk-0091": 1000,
             "sk-0092": 1000, "sk-0097": 6000, "sk-0099": 1500, "sk-0128": 250, "sk-0177": 150
         };
         const RESTOCK = OWN ? Object.fromEntries(OWN.map(x => [x.sku, { type: "cartons", pack: x.pack }])) : {
@@ -106,8 +107,9 @@
         const perPlate = Object.assign({}, OM_ALI_PER_PLATE, prefs.perPlate || {});
         const monthNeed = key => PLATES * MONTH_DAYS * (perPlate[key] ?? 0);
         const minLevels = Object.assign({}, DEFAULT_MINS, prefs.minLevels || {});
-        // حدود البرج الجديدة: مرة وحدة فوق المحفوظ القديم على الجهاز، وبعدها أي تعديل منك بيضل
+        // حدود البرج والفستق والصنوبر الجديدة: مرة وحدة فوق المحفوظ القديم على الجهاز، وبعدها أي تعديل منك بيضل
         if (!OWN && !prefs.burjMins) ["sk-0041", "sk-0128", "sk-0177"].forEach(k => { minLevels[k] = DEFAULT_MINS[k]; });
+        if (!OWN && !prefs.nutMins) ["sk-0066", "sk-0067"].forEach(k => { minLevels[k] = DEFAULT_MINS[k]; });
 
         // صحون المركزي (centralStockItems بملف data.js): قسم لحاله آخر الصفحة، وبرّا القائمة لحد ما تتشغّل.
         // حدودها بمفتاح خاص، عشان ما تختلط مع حدود نفس الصنف بفرع ثاني على نفس الجهاز
@@ -150,14 +152,14 @@
         function buildItems() {
             const sys = (typeof systemData !== "undefined" && systemData) ? systemData : {};
             let fromSys = 0;
-            ITEMS = CATALOG.map(([sku, name, unit, fallback]) => {
-                let q = fallback, live = false;
-                if (sys[sku] !== undefined) { q = sys[sku]; live = true; fromSys++; }
-                const norm = normalizeQty(q, unit);
-                return { name, sku, unit: norm.unit, qty: norm.qty, live };
+            ITEMS = CATALOG.map(([sku, name, unit]) => {
+                if (sys[sku] === undefined) return { name, sku, qty: null };
+                fromSys++;
+                const norm = normalizeQty(sys[sku], unit);
+                return { name, sku, unit: norm.unit, qty: norm.qty };
             });
             hasLive = fromSys > 0;
-            // بلا رصيد بالملف وبلا رقم احتياطي: ما منخمّن كمية
+            // مش بالملف: ما منخمّن كمية
             noStock = ITEMS.filter(it => it.qty === null).map(it => it.name);
             ITEMS = ITEMS.filter(it => it.qty !== null);
             const note = document.getElementById("shopFileNote");
@@ -167,7 +169,7 @@
                 note.className = "file-note ok";
                 if (pill) pill.textContent = "📡 متصل · " + fromSys + " صنف";
             } else {
-                note.textContent = "لم يُرفع ملف نظام بعد — ارفعه من تبويب «📋 الجرد» (📤 ارفع ملف النظام)" + (OWN ? "" : " · المعروض الآن آخر تقرير مدمج");
+                note.textContent = "لم يُرفع ملف نظام بعد — ارفعه من تبويب «📋 الجرد» (📤 ارفع ملف النظام)";
                 note.className = "file-note err";
                 if (pill) pill.textContent = "⏳ بانتظار ملف";
             }
@@ -181,7 +183,7 @@
                 const sku = item.sku.toLowerCase(), q = systemData[sku];
                 if (known.has(sku) || isPaused(sku) || !(minValues[i] > 0) || q === undefined || q >= minValues[i]) return;
                 const unit = resultUnitOf(i), n = normalizeQty(q, unit), min = normalizeQty(minValues[i], unit).qty;
-                const it = { name: item.name, sku, unit: n.unit, qty: n.qty, live: true };
+                const it = { name: item.name, sku, unit: n.unit, qty: n.qty };
                 out.push({ ...it, min, cat: categorize(item.name), urgency: min - n.qty, plan: buyPlan(it, min) });
             });
             return out;
@@ -227,12 +229,12 @@
             const all = CATALOG.filter(c => s.skus.includes(c[0]));
             if (!all.length) return null;
             const buy = belowNow.filter(r => s.skus.includes(r.sku));
-            const old = buy.filter(r => !r.live).map(r => r.name), none = all.map(c => c[1]).filter(n => noStock.includes(n));
+            const none = all.map(c => c[1]).filter(n => noStock.includes(n));
             const grams = t => { const m = /^([\d,]+) جم$/.exec(t); return m ? supplierQty(+m[1].replace(/,/g, ""), "جم") : t; };
             return {
                 rows: buy.map(r => ({ name: r.name, have: supplierQty(r.qty, r.unit), buy: grams(r.plan.qtyTxt.replace(/^\+\s*/, "")) })),
-                note: !hasLive ? "ارفع ملف النظام أول — الأرقام مش من مخزونك اليوم" : none.length ? `مش بالملف: ${none.join("، ")}` : old.length ? `رقمهم قديم، مش بالملف: ${old.join("، ")}` : "",
-                empty: none.length ? "ناقص رصيد" : all.every(c => isPaused(c[0])) ? "من المركزي" : "ما بدك شي ✓"
+                note: hasLive && none.length ? `مش بالملف: ${none.join("، ")}` : "",
+                empty: !hasLive ? "ارفع الملف أول" : none.length ? "مش بالملف" : all.every(c => isPaused(c[0])) ? "من المركزي" : "ما بدك شي ✓"
             };
         }
 
@@ -264,6 +266,8 @@
             document.querySelectorAll("#shopTab .buybox.om, #shopTab .om-calc").forEach(n => n.classList.toggle("hidden", !!OWN));
             const minD = omRows.length ? Math.min(...omRows.map(r => r.days)) : 0;
             const bott = omRows.find(r => r.days === minD);
+            // مكسرات أم علي اللي مش بالملف: بدونها ما بنقدر نحكي كم يوم بتكفي
+            const omMiss = OWN ? [] : OM_CALC_KEYS.filter(k => !omRows.some(r => r.key === k));
 
             const toBuy = omRows.filter(r => r.need > 0).sort((a, b) => b.need - a.need);
             const ul = document.getElementById("omShopList");
@@ -272,6 +276,7 @@
             const dEl = document.getElementById("omDays");
             if (dEl) {
                 if (!omRows.length || minD === Infinity) { dEl.innerHTML = ""; }
+                else if (omMiss.length) { dEl.className = "om-days d-warn"; dEl.innerHTML = `⚠️ مش بالملف: ${omMiss.join("، ")} — ما بنقدر نحسب كم يوم بتكفي`; }
                 else {
                     const plates = Math.min(...omRows.filter(r => r.per > 0).map(r => Math.floor(Math.max(0, r.qty) / r.per)));
                     const dc = minD <= 0 ? "d-buy" : minD < 7 ? "d-warn" : "d-ok";
@@ -279,7 +284,8 @@
                     dEl.innerHTML = `🍮 أم علي بتكفي <b>${fmt(minD)}</b> يوم <small>(${fmt(plates)} صحن على ${fmt(PLATES)} صحن باليوم — حسب ${bott.name}، الأقل)</small>`;
                 }
             }
-            if (!omRows.length) { ul.innerHTML = `<div class="allok">ما لقيت مكسرات أم علي في البيانات</div>`; foot.textContent = ""; }
+            if (!omRows.length) { ul.innerHTML = `<div class="old-data">⚠️ ${hasLive ? "مكسرات أم علي مش بالملف" : "ارفع ملف النظام من تبويب الجرد أول"}</div>`; foot.textContent = ""; }
+            else if (toBuy.length === 0 && omMiss.length) { ul.innerHTML = ""; foot.textContent = "الموجود بالملف بيغطي شهر"; }
             else if (toBuy.length === 0) {
                 ul.innerHTML = `<div class="allok">✓ ما تحتاج تشتري شيء — المخزون بيغطي شهر (${fmt(PLATES)} صحن باليوم)</div>`;
                 foot.textContent = `المخزون الحالي بيكفي ${fmt(minD)} يوم`;
@@ -311,12 +317,12 @@
                 ...bySection.flatMap(([lbl, arr]) => ["", `*${lbl}*`, ...arr.map(r => `\u200F• ${r.name}: ${r.plan.qtyTxt.replace(/^\+\s*/, "")}`)])].join("\n");
             document.getElementById("needBtns").classList.toggle("hidden", !below.length);
             renderCentralNote();
-            document.getElementById("otherShopList").innerHTML = (!hasLive ? `<div class="old-data">⚠️ ما في ملف نظام مرفوع — ${OWN ? "ارفعه من تبويب الجرد عشان تطلع المشتريات" : "الأرقام تحت من تقرير قديم، ارفع الملف قبل ما تشتري"}</div>`
-                : noStock.length ? `<div class="old-data">⚠️ ما إلهم رصيد بالملف: ${noStock.join("، ")}</div>` : "") + (!ITEMS.length ? "" : below.length === 0
+            document.getElementById("otherShopList").innerHTML = (!hasLive ? `<div class="old-data">⚠️ ما في ملف نظام مرفوع — ارفعه من تبويب الجرد عشان تطلع المشتريات</div>`
+                : noStock.length ? `<div class="old-data">⚠️ مش بالملف: ${noStock.join("، ")}</div>` : "") + (!ITEMS.length ? "" : below.length === 0
                 ? `<div class="allok">✓ لا يوجد — كل الأصناف فوق حدها الأدنى</div>`
                 : bySection.map(([lbl, arr]) => {
                     return `<div class="need-cat"><div class="cat-head">${lbl}<span class="c">${arr.length}</span></div><ul>` +
-                        arr.map(r => `<li><b>${r.name}<span class="have">عندك <bdi dir="ltr">${fmt(r.qty)}</bdi> ${r.unit}${r.min ? ` · الحد ${fmt(r.min)}` : ""}${r.qty < 0 ? ' · رصيد سالب — جرد!' : ''}${hasLive && !r.live ? ' · مش بالملف، رقم قديم' : ''}</span><span class="have">${r.plan.sub}</span></b><span class="qb">${r.plan.qtyTxt}</span></li>`).join("") +
+                        arr.map(r => `<li><b>${r.name}<span class="have">عندك <bdi dir="ltr">${fmt(r.qty)}</bdi> ${r.unit}${r.min ? ` · الحد ${fmt(r.min)}` : ""}${r.qty < 0 ? ' · رصيد سالب — جرد!' : ''}</span><span class="have">${r.plan.sub}</span></b><span class="qb">${r.plan.qtyTxt}</span></li>`).join("") +
                         `</ul></div>`;
                 }).join(""));
 
@@ -354,6 +360,7 @@
                 return `<div class="item ${isBn ? 'bottleneck' : ''}">${isBn ? '<span class="crown">العائق الأساسي</span>' : ''}<div class="row1"><div><div class="iname">${it.name}</div><div class="iqty">متوفر <b>${fmt(qty)}</b> جم${kgTxt(qty)}${it.qty < 0 ? ' — رصيد سالب!' : ''}</div></div><span class="badge b-${cls}">${label}</span></div><div class="calc-row"><label for="pb_${key}">لكل صحن:</label><input type="number" id="pb_${key}" data-key="${key}" value="${per}" min="0" step="1"><span>جم <span class="lock-hint">🔒 نقرتين للتعديل</span></span><span class="batches"><b>${days === Infinity ? '—' : fmt(days)}</b><small>يوم</small></span></div><div class="gauge g-${cls}"><i style="width:${pct}%"></i></div>${line}</div>`;
             }).join("");
 
+            wireMins(document.getElementById("nutsList")); // حد الفستق والصنوبر
             document.querySelectorAll('#nutsList input[data-key]').forEach(inp => {
                 makeLockable(inp);
                 inp.addEventListener("change", e => { perPlate[e.target.dataset.key] = Math.max(0, parseFloat(e.target.value) || 0); savePrefs(); render(); });
@@ -378,19 +385,21 @@
         /* حاسبة أم علي: الكمية الحالية + اللي رح تشتريه هلق (بالكيلو) = كم يوم بتكفي، حسب الصنف الأقل */
         const OM_CALC_KEYS = ["كاجو", "بندق", "لوز", "جوز هند"];
         const omBuyKg = {};
-        const omHave = key => { const it = ITEMS.find(x => omKey(x) === key); return it ? Math.max(0, it.qty) : 0; };
+        const omHave = key => { const it = ITEMS.find(x => omKey(x) === key); return it ? Math.max(0, it.qty) : null; };
         function renderOmCalc() {
             const note = document.getElementById("omNote");
             if (!note) return;
             const total = OM_CALC_KEYS.reduce((s, k) => s + (perPlate[k] ?? 0), 0);
             note.innerHTML = `📝 كل صحن أم علي بيستهلك: ${OM_CALC_KEYS.map(k => `${k} <b>${fmt(perPlate[k] ?? 0)}</b> غ`).join(" · ")} — المجموع <b>${fmt(total)}</b> غ مكسرات للصحن`;
             document.getElementById("omCalcRows").innerHTML = `<div class="oc-row oc-head"><span>الصنف</span><span>عندك</span><span>رح تشتري (كغ)</span><span>بيكفي</span></div>` +
-                OM_CALC_KEYS.map((k, i) => `<div class="oc-row"><span class="oc-name">${k}</span><span>${fmt(omHave(k))} غ</span><span><input type="number" inputmode="decimal" id="omBuy_${i}" data-k="${k}" min="0" step="0.25" placeholder="0" value="${omBuyKg[k] || ""}"></span><span id="omCalcD_${i}">—</span></div>`).join("");
+                OM_CALC_KEYS.map((k, i) => `<div class="oc-row"><span class="oc-name">${k}</span><span>${omHave(k) === null ? "—" : fmt(omHave(k)) + " غ"}</span><span><input type="number" inputmode="decimal" id="omBuy_${i}" data-k="${k}" min="0" step="0.25" placeholder="0" value="${omBuyKg[k] || ""}"></span><span id="omCalcD_${i}">—</span></div>`).join("");
             document.querySelectorAll("#omCalcRows input[data-k]").forEach(inp => inp.addEventListener("input", e => { omBuyKg[e.target.dataset.k] = Math.max(0, parseFloat(e.target.value) || 0); updateOmCalc(); }));
             updateOmCalc();
         }
         function updateOmCalc() {
+            const miss = OM_CALC_KEYS.filter(k => omHave(k) === null);
             const rows = OM_CALC_KEYS.map((k, i) => {
+                if (miss.includes(k)) return { k, days: Infinity };
                 const per = perPlate[k] ?? 0, tot = omHave(k) + (omBuyKg[k] || 0) * 1000;
                 const plates = per > 0 ? Math.floor(tot / per) : Infinity;
                 const days = per > 0 ? Math.floor(plates / PLATES) : Infinity;
@@ -399,7 +408,8 @@
                 return { k, plates, days };
             }).filter(r => r.days !== Infinity);
             const res = document.getElementById("omCalcResult");
-            if (!rows.length) { res.innerHTML = ""; return; }
+            if (miss.length && rows.length) { res.className = "oc-result d-warn"; res.innerHTML = `⚠️ مش بالملف: ${miss.join("، ")}`; return; }
+            if (!rows.length) { res.className = "oc-result"; res.innerHTML = ""; return; }
             const min = rows.reduce((a, b) => b.days < a.days ? b : a);
             const bought = OM_CALC_KEYS.some(k => omBuyKg[k] > 0);
             res.className = "oc-result " + (min.days <= 0 ? "d-buy" : min.days < 7 ? "d-warn" : "d-ok");
@@ -414,7 +424,13 @@
             const badge = neg ? `<span class="badge b-buy">جرد خاطئ</span>` : below ? `<span class="badge b-warn">تحت الحد</span>` : `<span class="badge b-ok">متوفر</span>`;
             const plan = below ? buyPlan(it, min) : null;
             const needTxt = plan ? `<span class="need">🛒 ${plan.qtyTxt}</span>` : "";
-            return `<div class="srow"><div class="top"><div><div class="iname">${it.name}</div><div class="iqty">${it.sku || ""}${it.live ? "" : " · رقم قديم"}</div></div><div class="left"><div><span class="q ${neg ? 'neg' : ''}">${fmt(it.qty)}</span> <span class="u">${it.unit}</span>${it.unit === "جم" ? `<span class="u">${kgTxt(it.qty)}</span>` : ""}</div>${badge}</div></div><div class="minrow"><label for="min_${key}">الحد الأدنى:</label><input type="number" id="min_${key}" data-minkey="${key}" value="${min || ""}" placeholder="0" min="0"><span>${it.unit}</span>${needTxt}</div></div>`;
+            return `<div class="srow"><div class="top"><div><div class="iname">${it.name}</div><div class="iqty">${it.sku || ""}</div></div><div class="left"><div><span class="q ${neg ? 'neg' : ''}">${fmt(it.qty)}</span> <span class="u">${it.unit}</span>${it.unit === "جم" ? `<span class="u">${kgTxt(it.qty)}</span>` : ""}</div>${badge}</div></div><div class="minrow"><label for="min_${key}">الحد الأدنى:</label><input type="number" id="min_${key}" data-minkey="${key}" value="${min || ""}" placeholder="0" min="0"><span>${it.unit}</span>${needTxt}</div></div>`;
+        }
+        function wireMins(list) {
+            list.querySelectorAll("input[data-minkey]").forEach(inp => {
+                makeLockable(inp);
+                inp.addEventListener("change", e => { minLevels[e.target.dataset.minkey] = Math.max(0, parseFloat(e.target.value) || 0); savePrefs(); render(); });
+            });
         }
         function fill(id, arr) {
             const sec = document.getElementById("sec-" + id);
@@ -424,10 +440,7 @@
             sec.classList.remove("hidden");
             cnt.textContent = arr.length + " صنف";
             list.innerHTML = arr.map(simpleRow).join("");
-            list.querySelectorAll("input[data-minkey]").forEach(inp => {
-                makeLockable(inp);
-                inp.addEventListener("change", e => { minLevels[e.target.dataset.minkey] = Math.max(0, parseFloat(e.target.value) || 0); savePrefs(); render(); });
-            });
+            wireMins(list);
         }
 
         document.getElementById("targetB").addEventListener("change", e => {

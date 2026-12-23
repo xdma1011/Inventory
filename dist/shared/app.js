@@ -45,6 +45,7 @@ const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
     }
     function start() {
         document.body.classList.add('view-only');
+        if (FORCE_VIEW_PARAM) document.body.classList.add('review-only');
         lockNode(document.body);
         // أي عنصر إدخال ينضاف لاحقاً (بطاقات، شبكة، تبويب المشتريات...) ينقفل تلقائياً بلحظتها
         new MutationObserver(function (mutations) {
@@ -57,12 +58,14 @@ const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
 
 // فتح/قفل التعديل بكلمة السر — يستخدم نفس نافذة كلمة السر المشتركة (verifyPassword)
 function confirmUnlockEdit() {
+    if (FORCE_VIEW_PARAM) return; // رابط المراجعة ما بينفتح عليه التعديل، حتى بكلمة السر
     pendingPasswordAction = 'unlockEdit';
     document.getElementById('passwordModal').classList.add('show');
     document.getElementById('passwordInput').value = '';
     document.getElementById('passwordInput').focus();
 }
 function unlockEditAndReload() {
+    if (FORCE_VIEW_PARAM) return;
     try { localStorage.setItem(EDIT_UNLOCK_KEY, '1'); localStorage.setItem(EDIT_UNLOCK_ALL_KEY, '1'); } catch (e) {}
     window.location.reload();
 }
@@ -616,6 +619,7 @@ function lockEditAgain() {
             return false;
         }
         function verifyPassword() {
+            if (FORCE_VIEW_PARAM) return;
             if (document.getElementById('passwordInput').value === CLEAR_PASSWORD) {
                 closePasswordModal();
                 if (pendingPasswordAction === 'newInventory') startNewInventory();
@@ -719,6 +723,12 @@ function lockEditAgain() {
                     document.getElementById('systemTotal').textContent = `💻 المجموع الكلي من النظام: ${sysTotal.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
             showToast(`تم تحميل ${Object.keys(systemData).length} مادة، ${matched} متطابقة`, 'success');
             saveData();
+            // نفس الملف لصفحة المشتريات الموحدة (purchasing/app.js) — بدون رفعة ثانية
+            if (!VIEW_ONLY) try {
+                const key = `purchasing_qty_${window.BRANCH_ID || 'gardens'}_v1`;
+                localStorage.setItem(key + '_time', new Date().toISOString());
+                localStorage.setItem(key, JSON.stringify(systemData));
+            } catch (e) {}
             if (window.refreshShopTab) window.refreshShopTab();
             refreshLiveAfterSystemUpdate();
         }

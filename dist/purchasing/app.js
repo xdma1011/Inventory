@@ -37,6 +37,13 @@ function uploadedAt(branchId) {
     try { const t = localStorage.getItem(PURCHASING_BRANCHES[branchId].lsKey + '_time'); return t ? new Date(t) : null; } catch (e) { return null; }
 }
 Object.keys(PURCHASING_BRANCHES).forEach(b => { qtyByBranch[b] = loadQty(b); });
+// ملف النظام المرفوع بصفحة الجرد بينكتب بنفس المكان (applySystemData بـ shared/app.js): منحدّث إذا الصفحة مفتوحة
+function reloadQty() {
+    Object.keys(PURCHASING_BRANCHES).forEach(b => { qtyByBranch[b] = loadQty(b); });
+    render();
+}
+window.addEventListener('storage', e => { if (!e.key || /^purchasing_qty_\w+_v1$/.test(e.key)) reloadQty(); });
+window.addEventListener('pageshow', e => { if (e.persisted) reloadQty(); });
 
 // ─── تحليل ملف CSV/JSON من فوديكس (نفس منطق استيراد "بيانات النظام" بصفحة الجرد) ───
 function detectSep(line) {
@@ -157,7 +164,7 @@ function uploadStockFile() {
             } else {
                 parsed = parseStockCsv(content);
             }
-            qtyByBranch[activeBranch] = Object.assign({}, qtyByBranch[activeBranch], parsed);
+            qtyByBranch[activeBranch] = parsed; // الملف الجديد بيبدّل القديم كله — ما بيضل رقم من ملف سابق
             saveQty(activeBranch);
             render();
             showMsg(`✅ تم تحميل ${Object.keys(parsed).length} صنف من الملف${note}`, 'success');
@@ -271,7 +278,7 @@ function render() {
     const lu = document.getElementById('lastUpload'), hasFile = Object.keys(qty).length > 0;
     if (lu) {
         const t = uploadedAt(activeBranch);
-        lu.textContent = hasFile ? `📅 آخر رفع لـ ${branch.label}: ${ageText(t)}` : `📅 لسا ما انرفع ملف لـ ${branch.label}`;
+        lu.textContent = hasFile ? `📅 آخر رفع لـ ${branch.label}: ${ageText(t)}` : `📅 لسا ما انرفع ملف لـ ${branch.label} — ارفعه بصفحة الجرد وبيوصل هون لحاله، أو ارفعه من هون`;
         lu.className = 'last-upload' + (hasFile && isStale(t) ? ' stale' : '');
     }
     const db = document.getElementById('delFileBtn');
@@ -308,7 +315,7 @@ function supplierData(s, branch, qty) {
     return {
         rows,
         note: none.length ? `مش بالملف: ${none.join('، ')}` : isStale(t) ? `الملف قديم: ${ageText(t)}` : '',
-        empty: none.length ? 'ناقص رصيد' : items.every(it => it.min == null && it.plateGrams == null) ? 'من المركزي' : 'ما بدك شي ✓'
+        empty: none.length ? 'مش بالملف' : items.every(it => it.min == null && it.plateGrams == null) ? 'من المركزي' : 'ما بدك شي ✓'
     };
 }
 

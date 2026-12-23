@@ -63,7 +63,7 @@ const PURCHASING_BRANCHES = {
             { sku: 'sk-0064', name: 'لوز', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 8 },
             { sku: 'sk-0065', name: 'كاجو', unit: 'G', min: null, supplier: 'الشعب', location: '', plateGrams: 7 },
             { sku: 'sk-0066', name: 'فستق حلبي', unit: 'G', min: 500, buy: { add: 500 }, supplier: 'الشعب', location: '' },
-            { sku: 'sk-0067', name: 'صنوبر', unit: 'G', min: 750, buy: { add: 1000 }, supplier: 'الشعب', location: '' },
+            { sku: 'sk-0067', name: 'صنوبر', unit: 'G', min: 1000, buy: { add: 1000 }, supplier: 'الشعب', location: '' },
             { sku: 'sk-0071', name: 'لحمة مفرومة', unit: 'G', min: 24000, supplier: 'الصاحب', location: 'ام نوارة' },
             { sku: 'sk-0073', name: 'بصل حب', unit: 'G', min: 10000, buy: { upTo: 20000 }, supplier: 'العورتاني', location: 'جمب الدار' },
             { sku: 'sk-0075', name: 'كرفس', unit: 'G', min: 4000, buy: { upTo: 10000 }, supplier: 'سوق مركزي', location: 'سوق مركزي' },

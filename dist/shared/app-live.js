@@ -103,14 +103,10 @@
             if (window.refreshShopTab) window.refreshShopTab();
         }
 
-        // رابط بيفتح الصفحة عرض بس دايماً، حتى لو الجهاز مفتوح عليه التعديل
-        async function shareViewLink() {
+        // رابط المراجعة: بيفتح الفروقات مباشرة، بلا أي كبسة تعديل، وما بينفتح بكلمة السر
+        async function copyReviewLink() {
             const url = location.origin + location.pathname + '?view=1';
-            if (navigator.share) {
-                try { await navigator.share({ title: 'متابعة الجرد — ' + (window.BRANCH_NAME || ''), url }); return; }
-                catch (e) { if (e.name === 'AbortError') return; }
-            }
-            try { await navigator.clipboard.writeText(url); showToast('انتسخ رابط المتابعة ✓ ابعته للسوبر فايزر', 'success'); } catch (e) { fallbackCopy(url); }
+            try { await navigator.clipboard.writeText(url); showToast('انتسخ رابط المراجعة ✓ ابعته للسوبر فايزر', 'success'); } catch (e) { fallbackCopy(url); }
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -122,9 +118,10 @@
                 return;
             }
             if (FORCE_VIEW_PARAM) {
-                const badge = document.querySelector('.view-only-badge');
-                badge.textContent = '👁️ عرض فقط';
-                badge.disabled = true;
+                const tag = document.createElement('span');
+                tag.className = 'review-tag';
+                tag.textContent = '👁️ للمراجعة فقط';
+                document.querySelector('.view-only-badge').replaceWith(tag);
                 document.querySelectorAll('#branchNav a').forEach(a => { if (a.dataset.branch) a.search = '?view=1'; else a.remove(); });
             }
             const auto = () => { if (!document.hidden) pullForViewer(false); };

@@ -43,7 +43,7 @@
         const boardOpen = {}; // أي قسم فتحه أو سكّره المستخدم بيضل على حاله مع كل تحديث
         function setInvView(v) {
             invView = v === 'table' ? 'table' : 'board';
-            try { localStorage.setItem(INV_VIEW_LS_KEY, invView); } catch (e) {}
+            if (!FORCE_VIEW_PARAM) try { localStorage.setItem(INV_VIEW_LS_KEY, invView); } catch (e) {}
             applyInvView();
         }
         function applyInvView() {
@@ -62,7 +62,7 @@
             clearTimeout(viewsTimer);
             viewsTimer = setTimeout(() => { renderCountStatus(); renderDiffBoard(); refreshCardList(); }, 120);
         }
-        function openCardFromBoard(idx) { switchMainTab('cards'); openItemCard(idx); }
+        function openCardFromBoard(idx) { if (FORCE_VIEW_PARAM) return; switchMainTab('cards'); openItemCard(idx); }
         function renderDiffBoard() {
             const box = document.getElementById('diffBoard');
             if (!box || invView !== 'board' || document.querySelector('.container').style.display === 'none') return;
@@ -100,14 +100,14 @@
                     <button type="button" onclick="openUncountedModal()"><b>${getUncountedItems().length}</b><span>لسا ما انعد</span></button>
                     <button type="button" onclick="openOddModal()"><b>${collectOddRows().rows.length}</b><span>غير منطقي</span></button>
                 </div>${secs || `<div class="db-empty"><b>${q ? 'ما في نتائج' : 'ما في ولا فرق'}</b></div>`}
-                <p class="db-foot">الفرق = الجرد − النظام${d.noSys ? ` · ${d.noSys} صنف ما إله رصيد بالنظام` : ''} · اكبس على أي صنف لتفتح بطاقته</p>`;
+                <p class="db-foot">الفرق = الجرد − النظام${d.noSys ? ` · ${d.noSys} صنف ما إله رصيد بالنظام` : ''}${FORCE_VIEW_PARAM ? '' : ' · اكبس على أي صنف لتفتح بطاقته'}</p>`;
             box.querySelectorAll('summary').forEach(sm => sm.addEventListener('click', () => {
                 const sec = sm.parentElement;
                 if (!q) boardOpen[sec.dataset.key] = !sec.open; // الكبسة قبل ما يتبدّل القسم
             }));
         }
         document.addEventListener('DOMContentLoaded', () => {
-            try { if (localStorage.getItem(INV_VIEW_LS_KEY) === 'table') invView = 'table'; } catch (e) {}
+            try { if (!FORCE_VIEW_PARAM && localStorage.getItem(INV_VIEW_LS_KEY) === 'table') invView = 'table'; } catch (e) {}
             document.getElementById('searchInput').addEventListener('input', renderDiffBoard);
         });
         const DIFF_SECTIONS = ['🧃 التعبئة والإنتاج', '📦 باقي المواد'];
