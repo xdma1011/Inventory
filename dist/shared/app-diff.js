@@ -42,13 +42,13 @@
         let invView = FORCE_VIEW_PARAM ? 'sup' : 'board'; // رابط المراجعة: خانات السوبر فايزر أول، والفروقات بعد ما ينجلب جرده
         const boardOpen = {}; // أي قسم فتحه أو سكّره المستخدم بيضل على حاله مع كل تحديث
         function setInvView(v) {
-            invView = v === 'table' || v === 'neg' || (v === 'sup' && FORCE_VIEW_PARAM) ? v : 'board';
+            invView = v === 'table' || v === 'neg' || ((v === 'sup' || v === 'buy') && FORCE_VIEW_PARAM) ? v : 'board';
             if (!FORCE_VIEW_PARAM) try { localStorage.setItem(INV_VIEW_LS_KEY, invView); } catch (e) {}
             applyInvView();
         }
         function applyInvView() {
             document.querySelector('.container').dataset.view = invView;
-            [['segBoard', 'board'], ['segTable', 'table'], ['segNeg', 'neg'], ['segSup', 'sup']].forEach(([id, v]) => {
+            [['segBoard', 'board'], ['segTable', 'table'], ['segNeg', 'neg'], ['segSup', 'sup'], ['segBuy', 'buy']].forEach(([id, v]) => {
                 const b = document.getElementById(id);
                 b.classList.toggle('active', invView === v);
                 b.setAttribute('aria-pressed', String(invView === v));
@@ -70,6 +70,7 @@
             if (invView === 'table' || document.querySelector('.container').style.display === 'none') return;
             if (invView === 'neg') { renderMissingEntries(box); return; }
             if (invView === 'sup') { renderSupList(); return; }
+            if (invView === 'buy') { renderSupBuy(); return; }
             const d = collectDiffRows(true);
             if (!d) {
                 box.innerHTML = `<div class="db-empty"><b>ما في ملف نظام مرفوع</b><p>${VIEW_ONLY ? 'لما ينرفع الملف بتطلع الفروقات هون.' : 'اكبس «📤 ارفع ملف النظام» وبتطلع الفروقات هون.'}</p></div>`;

@@ -786,7 +786,15 @@
       border-color: var(--accent);
       color: var(--accent-ink);
     }
-  </style>
+  
+/* ─── المسجات: فوق بعض، وكل وحدة إلها ✕ ─── */
+.toasts { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 3100; display: flex; flex-direction: column; align-items: center; gap: 8px; width: calc(100vw - 24px); pointer-events: none; }
+.toasts .toast { position: static; transform: none; opacity: 1; display: flex; align-items: center; gap: 8px; width: auto; max-width: min(100%, 560px); margin: 0; padding: 6px 16px 6px 6px; border-radius: 14px; line-height: 1.6; text-align: start; white-space: normal; animation: toast-in .2s ease-out; }
+.toasts .toast span { min-width: 0; overflow-wrap: anywhere; }
+.toasts .toast button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .16); color: inherit; font-size: 17px; font-weight: 700; cursor: pointer; pointer-events: auto; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .toasts .toast { animation: none; } }
+</style>
 </head>
 <body>
 <script src="shared/theme-toggle.js"></script>
@@ -1006,7 +1014,7 @@
   </div>
 
   <!-- Toast -->
-  <div class="toast" id="toast"></div>
+  <div class="toasts" id="toast" role="status" aria-live="polite"></div>
 
   <script src="gardens/data.js"></script>
   <script>
@@ -2191,11 +2199,25 @@
       return Number(n).toLocaleString('en-US', { maximumFractionDigits: 3 });
     }
 
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 2200);
+    // كل مسج بيضل 4 ثواني على الأقل (والطويل أكثر)، وإله ✕ لحاله. مسج جديد بيطلع فوق القديم بدل ما يمسحه
+    function showToast(msg, type = '') {
+        msg = String(msg);
+        const box = document.getElementById('toast');
+        const same = [...box.children].find(x => x.dataset.msg === msg);
+        if (same) same.remove(); // نفس المسج مرة ثانية: بيبلش وقته من جديد
+        const t = document.createElement('div'), x = document.createElement('button');
+        t.className = `toast ${type} show`;
+        t.dataset.msg = msg;
+        t.append(Object.assign(document.createElement('span'), { textContent: msg }), x);
+        x.type = 'button';
+        x.textContent = '✕';
+        x.setAttribute('aria-label', 'إغلاق');
+        x.addEventListener('pointerdown', e => e.preventDefault()); // ما تطير الخانة اللي عم تكتب فيها
+        x.addEventListener('mousedown', e => e.preventDefault());
+        x.addEventListener('click', e => { e.stopPropagation(); t.remove(); });
+        box.prepend(t);
+        while (box.children.length > 4) box.lastElementChild.remove();
+        setTimeout(() => t.remove(), Math.min(12000, Math.max(type === 'error' ? 6000 : 4000, msg.length * 90)));
     }
 
     // Search

@@ -148,6 +148,7 @@
                 <button type="button" id="segBoard" onclick="setInvView('board')">الفروقات</button>
                 <button type="button" id="segTable" onclick="setInvView('table')">الجدول الكامل</button>
                 <button type="button" id="segNeg" onclick="setInvView('neg')" title="أصناف رصيدها بالنظام بالسالب">غير مدخل <span class="seg-count" id="segNegCount" hidden></span></button>
+                <button type="button" id="segBuy" onclick="setInvView('buy')" hidden>مشترياتك <span class="seg-count" id="segBuyCount" hidden></span></button>
             </div>
             <div class="search-box">
                 <input type="text" id="searchInput" placeholder="🔍 بحث عن مادة أو SKU...">
@@ -156,6 +157,7 @@
         </div>
         <div class="diff-board" id="diffBoard"></div>
         <div class="sup-list" id="supList"></div>
+        <div class="sup-list" id="supBuy"></div>
 
         <!-- SORT BANNER -->
         <div class="sort-mode-banner" id="sortBanner">⚠️ الجدول مرتب حسب أكبر فرق — اضغط "إعادة الترتيب الأصلي" للرجوع
@@ -621,7 +623,7 @@
         </div>
     </div>
 
-    <div class="toast" id="toast"></div>
+    <div class="toasts" id="toast" role="status" aria-live="polite"></div>
 
     
 

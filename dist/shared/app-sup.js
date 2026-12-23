@@ -2,7 +2,8 @@
 // الحساب نفسه (supTotal) والمتغيرات (supUse, supMeta) بـ app.js، لأن calculateRow بتستعملهم.
         const SUP_ROW = (window.BRANCH_ID || 'gardens') + '__sup';
         const SUP_LS_KEY = 'supCount_' + (window.BRANCH_ID || 'gardens') + '_v1';
-        const SUP_KS = ['p', 'u', 'c'];
+        const SUP_KS = ['p', 'u', 'c']; // بيكتب بالحبة بس (u). الطرد والكرتونة بيبينوا بس إذا فيهم رقم انكتب قبل ما ينشالوا
+        const SUP_BAGS = ['sk-0040', 'sk-0041']; // المعالق والشوك: بالكيس، ما في منهم حبة لحالها
         const supFilled = data => Object.values(data || {}).filter(e => cleanSup(e)).length;
         const supBad = v => !!String(v || '').trim() && !exprIsValid(v);
 
@@ -28,6 +29,7 @@
             note.textContent = late ? '⚠️ عدّل بعد ما جبت جرده. اجلبه من جديد'
                 : pulled ? `انضاف ${supUse.filter(Boolean).length} صنف ${liveTime(pulled)}، والفروقات ظاهرة عنده`
                 : n ? `كتب ${n} صنف، آخر تعديل ${liveTime(supRow.at)}` : 'لسا ما كتب شي';
+            if (activeBranch === (window.BRANCH_ID || 'gardens')) note.textContent += ' · صفحته على هالفرع';
             document.getElementById('supPullBtn').textContent = pulled ? '📥 جلب من جديد' : '📥 جلب جرده';
             document.getElementById('supOpenBtn').hidden = !pulled;
         }
@@ -66,7 +68,7 @@
             await publishSup('رجعت خاناته مفتوحة ✓');
         }
         const supText = i => { const e = supUse[i]; return e ? SUP_KS.filter(k => e[k]).map(k => `${{ p: groupNames(i).pkg.one, u: supUnitName(i), c: 'كرتونة' }[k]}: \u2066${e[k]}\u2069`).join(' · ') : ''; };
-        const supUnitName = i => inventoryData[i].unitName || { G: 'كيلو', ML: 'لتر', KG: 'كيلو' }[inventoryData[i].unit] || 'حبة';
+        const supUnitName = i => SUP_BAGS.includes(inventoryData[i].sku.toLowerCase()) ? 'كيس' : inventoryData[i].unitName || { G: 'كيلو', ML: 'لتر', KG: 'كيلو' }[inventoryData[i].unit] || 'حبة';
         const supNum = n => n.toLocaleString('en-US', { maximumFractionDigits: 3 });
         function updateSupTag(i) {
             const el = document.getElementById('stag-' + i), on = !!supUse[i], n = on ? supNum(supTotals[i]) : '';
@@ -100,6 +102,7 @@
             if (wasRevealed && !supMeta.at) setInvView('sup');
             updateSupSeg();
             renderSupList();
+            renderSupBuy();
         }
         const mergeSup = (a, b) => { const out = Object.assign({}, a); Object.keys(b || {}).forEach(k => { if (!out[k] || (b[k].t || 0) > (out[k].t || 0)) out[k] = b[k]; }); return out; };
         async function supCloudRow() {
@@ -167,12 +170,11 @@
             if (!box.children.length) {
                 box.innerHTML = '<p class="sup-head" id="supHead" role="status"></p>' + inventoryData.map((it, i) => {
                     const gn = groupNames(i), cs = cartonSizeOf(i), pk = multInfo(i, 'pkg');
-                    const f = (k, label, hint) => `<label><span>${label}${hint ? ` <small>${hint}</small>` : ''}</span><input type="text" class="sup-in" inputmode="decimal" autocomplete="off" data-i="${i}" data-k="${k}" oninput="onSupInput(this)" onfocus="showSupOps(this)"></label>`;
+                    const f = (k, label, hint) => `<label ${k === 'u' ? '' : 'hidden'}><span>${label}${hint ? ` <small>${hint}</small>` : ''}</span><input type="text" class="sup-in" inputmode="decimal" autocomplete="off" data-i="${i}" data-k="${k}" oninput="onSupInput(this)" onfocus="showSupOps(this)"></label>`;
                     const un = multInfo(i, 'unit');
                     return `<div class="sup-row" data-i="${i}"><div class="sup-name"><b>${it.name}</b><span>الجرد الأساسي: <bdi dir="ltr" data-own></bdi></span></div><div class="sup-fields">`
-                        + (pk.val !== 1 || it.pkgName ? f('p', gn.pkg.one, `× ${supNum(pk.val)}`) : '')
                         + f('u', supUnitName(i), un.val !== 1 ? `${un.op === '/' ? '÷' : '×'} ${supNum(un.val)}` : '')
-                        + (cs > 1 && cs !== pk.val ? f('c', 'كرتونة', `× ${supNum(cs)}`) : '')
+                        + f('p', gn.pkg.one, `× ${supNum(pk.val)}`) + f('c', 'كرتونة', `× ${supNum(cs)}`)
                         + '</div><div class="sup-sum" data-sum></div></div>';
                 }).join('') + '<p class="db-empty" id="supNone" hidden>ما في نتائج</p>';
                 fillSupInputs();
@@ -192,13 +194,16 @@
             const unit = SUP_UNITS[resultUnitOf(i)] || resultUnitOf(i), e = lookupByItem(supMine.data, inventoryData[i]) || {};
             row.querySelector('[data-own]').textContent = supNum(ownTotals[i] || 0);
             const bad = SUP_KS.some(k => supBad(e[k])), has = !!cleanSup(e), sum = row.querySelector('[data-sum]');
-            row.querySelectorAll('.sup-in').forEach(el => el.classList.toggle('bad', supBad(e[el.dataset.k])));
+            row.querySelectorAll('.sup-in').forEach(el => {
+                el.classList.toggle('bad', supBad(e[el.dataset.k]));
+                if (el.dataset.k !== 'u') el.parentElement.hidden = !e[el.dataset.k] && document.activeElement !== el;
+            });
             row.classList.toggle('filled', has && !bad);
             sum.textContent = bad ? '⚠️ الصيغة مش كاملة' : has ? `جردك: \u2066${supNum(rowSupTotal(i, cleanSup(e)))}\u2069 ${unit}` : '';
             sum.classList.toggle('bad', bad);
         }
         function fillSupInputs() {
-            document.querySelectorAll('.sup-in').forEach(el => {
+            document.querySelectorAll('#supList .sup-in').forEach(el => {
                 if (document.activeElement === el && !el.disabled && supMine.dirty) return;
                 const e = lookupByItem(supMine.data, inventoryData[el.dataset.i]);
                 el.value = (e && e[el.dataset.k]) || '';
@@ -232,21 +237,162 @@
             el.closest('.sup-row').querySelector('.sup-fields').after(bar);
         }
         function updateSupSeg() {
-            document.getElementById('segSup').hidden = !FORCE_VIEW_PARAM;
+            ['segSup', 'segBuy'].forEach(id => { document.getElementById(id).hidden = !FORCE_VIEW_PARAM; });
             document.getElementById('segBoard').hidden = FORCE_VIEW_PARAM && !supMeta.at;
+        }
+        // ═══════════ مشتريات السوبر فايزر: حدوده هو، لفايدته بس — ما بتوصل لحدود صاحب الجرد ولا بتنمسح مع جرد جديد ═══════════
+        const SUPMIN_ROW = (window.BRANCH_ID || 'gardens') + '__supmin', SUPMIN_LS_KEY = 'supMin_' + (window.BRANCH_ID || 'gardens') + '_v1';
+        let supMin = (() => { try { return JSON.parse(localStorage.getItem(SUPMIN_LS_KEY)); } catch (e) { return null; } })() || { data: {}, dirty: false };
+        let supMinTimer = null, supMinBusy = false;
+        const saveSupMin = () => { try { localStorage.setItem(SUPMIN_LS_KEY, JSON.stringify(supMin)); } catch (e) { showToast('⛔ ما انحفظ الحد! ذاكرة المتصفح ممتلئة أو محجوبة', 'error'); } };
+        // الغرام والمل بيبينوا كيلو ولتر، زي خانات الجرد
+        function minUnit(i) {
+            const u = resultUnitOf(i);
+            return u === 'G' ? { k: 1000, name: 'كيلو' } : u === 'ML' ? { k: 1000, name: 'لتر' } : { k: 1, name: SUP_UNITS[u] || u };
+        }
+        const minOf = i => { const e = lookupByItem(supMin.data, inventoryData[i]); return e ? parseFloat(e.v) || 0 : 0; };
+        async function syncSupMin() {
+            clearTimeout(supMinTimer);
+            if (!FORCE_VIEW_PARAM || !supabaseClient) return;
+            if (supMinBusy) { supMinTimer = setTimeout(syncSupMin, 800); return; }
+            supMinBusy = true;
+            try {
+                const { data: row, error } = await supabaseClient.from(SUPABASE_TABLE).select('payload').eq('branch_id', SUPMIN_ROW).maybeSingle();
+                if (error) throw error;
+                supMin.data = mergeSup(supMin.data, row && payloadObj(row.payload).data);
+                if (supMin.dirty) {
+                    const sent = JSON.stringify(supMin.data);
+                    const { error: err } = await supabaseClient.from(SUPABASE_TABLE).upsert({ branch_id: SUPMIN_ROW, payload: { data: JSON.parse(sent) }, history: [], updated_at: new Date().toISOString() });
+                    if (err) throw err;
+                    supMin.dirty = JSON.stringify(supMin.data) !== sent;
+                    if (supMin.dirty) supMinTimer = setTimeout(syncSupMin, 800);
+                }
+                saveSupMin();
+                document.querySelectorAll('.sup-min').forEach(el => { if (document.activeElement !== el) el.value = minOf(el.dataset.i) || ''; });
+                renderSupNeeds();
+            } catch (e) {
+                console.warn('sup min', e);
+                if (supMin.dirty) supMinTimer = setTimeout(syncSupMin, 15000);
+            } finally { supMinBusy = false; }
+        }
+        function onSupMin(el) {
+            const clean = sanitizeExprValue(el.value).replace(/[^0-9.]/g, '');
+            if (clean !== el.value) el.value = clean;
+            const key = keyForItem(inventoryData[el.dataset.i]), old = supMin.data[key] || {};
+            supMin.data[key] = { v: clean, t: Math.max(Date.now(), (old.t || 0) + 1) };
+            supMin.dirty = true;
+            saveSupMin();
+            renderSupNeeds();
+            clearTimeout(supMinTimer);
+            supMinTimer = setTimeout(syncSupMin, 1500);
+        }
+        // الكمية من ملف فودكس. قبل ما ينجلب جرده: أسماء بس، لأن الرقم بيكشف رصيد النظام
+        function renderSupNeeds() {
+            const sys = hiddenSystem || systemData || {}, hasFile = !!Object.keys(sys).length, need = [], none = [];
+            inventoryData.forEach((it, i) => {
+                const min = minOf(i), q = sys[it.sku.toLowerCase()];
+                if (!(min > 0) || !hasFile) return;
+                if (q === undefined) { none.push(it.name); return; }
+                const u = minUnit(i), have = q / u.k;
+                if (have < min) need.push({ name: it.name, have, min, buy: min - Math.max(0, have), unit: u.name });
+            });
+            const seg = document.getElementById('segBuyCount');
+            seg.textContent = need.length;
+            seg.hidden = !need.length;
+            const box = document.getElementById('supNeeds');
+            if (!box) return;
+            const anyMin = inventoryData.some((_, i) => minOf(i) > 0);
+            box.innerHTML = !anyMin ? '<div class="db-empty"><b>حط حد أدنى لأي صنف تحت</b><p>لما ينزل عنه بيطلعلك هون إنه لازم تشتريه. الحدود إلك إنت بس.</p></div>'
+                : !hasFile ? '<div class="db-empty"><b>ما في ملف نظام مرفوع</b><p>لما ينرفع الملف بيطلعلك شو لازم تشتري.</p></div>'
+                : (need.length ? `<div class="db-sec"><p class="sup-title">🛒 لازم تشتري<span class="db-count">${need.length}</span></p>`
+                    + (hiddenSystem ? need.map(r => `<div class="db-row db-only"><span class="db-name">${r.name}</span></div>`).join('') + '<p class="db-hint sup-pad">الكميات بتطلع بعد ما ينجلب جردك.</p>'
+                        : '<div class="db-head"><span>الصنف</span><span>عندك</span><span>الحد</span><span>اشتري</span></div>' + need.map(r => `<div class="db-row"><span class="db-name">${r.name}</span><span class="db-n" dir="ltr">${supNum(r.have)}</span><span class="db-n" dir="ltr">${supNum(r.min)}</span><span class="db-d neg"><b dir="ltr">${supNum(r.buy)}</b><small>${r.unit}</small></span></div>`).join(''))
+                    + '</div>' : '<div class="db-empty"><b>✅ ما في شي تحت حدودك</b></div>')
+                + (none.length ? `<p class="db-foot">⚠️ مش بالملف: ${none.join('، ')}</p>` : '');
+        }
+        function renderSupBuy() {
+            const box = document.getElementById('supBuy');
+            if (!box || !FORCE_VIEW_PARAM || !document.getElementById('package-0')) return;
+            if (!box.children.length) box.innerHTML = '<div id="supNeeds"></div><div class="db-sec"><p class="sup-title">حدودك الدنيا</p>' + inventoryData.map((it, i) =>
+                `<label class="sup-minrow" data-i="${i}"><span>${it.name}</span><input type="text" class="sup-in sup-min" inputmode="decimal" autocomplete="off" placeholder="—" data-i="${i}" value="${minOf(i) || ''}" oninput="onSupMin(this)"><small>${minUnit(i).name}</small></label>`).join('') + '</div>';
+            const q = normalizeSearch(document.getElementById('searchInput').value.trim());
+            box.querySelectorAll('.sup-minrow').forEach(r => { r.hidden = !!q && !itemMatchesSearch(inventoryData[r.dataset.i], q); });
+            renderSupNeeds();
+        }
+
+        // ═══════════ صفحة السوبر فايزر بتلحق الفرع المفتوح عند صاحب الجرد ═══════════
+        const ACTIVE_ROW = '__active', ACTIVE_CHANNEL = 'inventory-live-active';
+        let activeBranch = null, activeTimer = null, activeChannel = null, moving = false, lastTyped = 0;
+        async function readActiveBranch() {
+            const { data, error } = await supabaseClient.from(SUPABASE_TABLE).select('payload').eq('branch_id', ACTIVE_ROW).maybeSingle();
+            if (error) throw error;
+            activeBranch = (data && payloadObj(data.payload).branch) || null;
+            return activeBranch;
+        }
+        function joinActive(onMove) {
+            if (!supabaseClient || !supabaseClient.channel) return;
+            try {
+                activeChannel = supabaseClient.channel(ACTIVE_CHANNEL);
+                if (onMove) activeChannel.on('broadcast', { event: 'branch' }, onMove);
+                activeChannel.subscribe(() => {});
+            } catch (e) { console.warn('active off', e); }
+        }
+        // صاحب الجرد: الفرع بيصير «الحالي» بعد 5 ثواني والصفحة قدامه، عشان الفتحة السريعة ما تنقل السوبر فايزر
+        function scheduleAnnounce() {
+            clearTimeout(activeTimer);
+            if (!document.hidden) activeTimer = setTimeout(announceBranch, 5000);
+        }
+        async function announceBranch() {
+            const me = window.BRANCH_ID || 'gardens';
+            if (VIEW_ONLY || document.hidden || !supabaseClient) return;
+            try {
+                if (await readActiveBranch() !== me) {
+                    const at = new Date().toISOString();
+                    const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert({ branch_id: ACTIVE_ROW, payload: { branch: me, at }, history: [], updated_at: at });
+                    if (error) throw error;
+                    activeBranch = me;
+                    if (activeChannel) Promise.resolve(activeChannel.send({ type: 'broadcast', event: 'branch', payload: {} })).catch(() => {});
+                }
+            } catch (e) { console.warn('announce branch', e); }
+            renderSupBox();
+        }
+        async function followOwner() {
+            clearTimeout(activeTimer);
+            if (!FORCE_VIEW_PARAM || moving || document.hidden || !supabaseClient) return;
+            const again = ms => { activeTimer = setTimeout(followOwner, ms); };
+            try {
+                const b = await readActiveBranch(), me = window.BRANCH_ID || 'gardens';
+                const links = [...document.querySelectorAll('#branchNav a[data-branch]')], to = links.find(a => a.dataset.branch === b);
+                if (!to) { again(15000); return; }
+                links.forEach(a => { a.style.display = a.dataset.branch === me ? '' : 'none'; }); // الفرع مش باختياره
+                if (b === me) { again(15000); return; }
+                if (Date.now() - lastTyped < 8000) { again(4000); return; } // عم يكتب: ما بننقله بنص الرقم
+                // شغله بهالفرع لازم يوصل للسحابة قبل ما يطلع منه
+                if (supMine.dirty) await pushSup();
+                if (supMin.dirty) await syncSupMin();
+                if (supMine.dirty || supMin.dirty) { again(5000); return; }
+                moving = true;
+                try { sessionStorage.setItem('toastNext', `انتقلت لـ${to.textContent.trim()}، لأن الجرد هلق هناك`); } catch (e) {}
+                location.replace(to.href);
+            } catch (e) { console.warn('follow', e); again(15000); }
         }
         document.addEventListener('DOMContentLoaded', () => {
             updateSupSeg();
             if (!VIEW_ONLY) {
                 renderSupBox();
                 setTimeout(refreshSupBox, 2500);
-                document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSupBox(); });
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSupBox(); scheduleAnnounce(); });
+                window.addEventListener('online', scheduleAnnounce);
+                joinActive();
+                scheduleAnnounce();
                 return;
             }
             if (!FORCE_VIEW_PARAM) return;
-            document.getElementById('searchInput').addEventListener('input', renderSupList);
-            setTimeout(() => { renderSupList(); mergeSupFromCloud(); }); // بعد ما ينبني الجدول: الحساب بيقرأ حجم الطرد منه
+            document.getElementById('searchInput').addEventListener('input', () => { renderSupList(); renderSupBuy(); });
+            document.addEventListener('input', () => { lastTyped = Date.now(); }, true);
+            setTimeout(() => { renderSupList(); renderSupBuy(); mergeSupFromCloud(); syncSupMin(); followOwner(); }); // بعد ما ينبني الجدول: الحساب بيقرأ حجم الطرد منه
             scheduleSupPush(4000); // شغل ضل من آخر مرة بدون نت
-            document.addEventListener('visibilitychange', () => { if (document.hidden) pushSup(); });
-            window.addEventListener('online', async () => { await pullForViewer(false); scheduleSupPush(1500); });
+            document.addEventListener('visibilitychange', () => { if (document.hidden) { pushSup(); if (supMin.dirty) syncSupMin(); } else followOwner(); });
+            joinActive(followOwner);
+            window.addEventListener('online', async () => { await pullForViewer(false); scheduleSupPush(1500); syncSupMin(); followOwner(); });
         });

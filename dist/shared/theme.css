@@ -143,8 +143,16 @@ body.view-only .csv-details { display: none; }
 .icard-sup { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--primary-soft); color: var(--ink); font-size: 14px; }
 .icard-sup small { display: block; color: var(--muted); }
 .sup-list { display: none; }
-.container[data-view="sup"] .sup-list { display: block; }
-.container[data-view="sup"] .diff-board { display: none; }
+.container[data-view="sup"] #supList, .container[data-view="buy"] #supBuy { display: block; }
+.container:is([data-view="sup"], [data-view="buy"]) .diff-board { display: none; }
+body.review-only .seg { flex-wrap: wrap; }
+body.review-only .seg button { flex: 1 1 30%; }
+.sup-title { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; font-size: 15px; font-weight: 700; }
+.sup-pad { padding-top: 10px; border-top: 1px solid var(--line); }
+.sup-minrow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 44px; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.sup-minrow[hidden] { display: none; }
+.sup-minrow .sup-in { margin: 0; }
+.sup-minrow small { color: var(--muted); font-weight: 400; }
 .sup-head { position: sticky; top: 0; z-index: 5; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; background: var(--primary-soft); color: var(--ink); font-size: 14px; font-weight: 700; }
 .sup-row { margin-bottom: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .sup-row[hidden] { display: none; }
@@ -153,6 +161,7 @@ body.view-only .csv-details { display: none; }
 .sup-name span { font-size: 13px; color: var(--muted); }
 .sup-fields { display: flex; gap: 8px; margin-top: 8px; }
 .sup-fields label { flex: 1 1 0; min-width: 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+.sup-fields label[hidden] { display: none; }
 .sup-fields label small { font-weight: 400; color: var(--muted); }
 .sup-in { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 17px; direction: ltr; text-align: center; }
 .sup-in:disabled { background: var(--surface-2); color: var(--ink); opacity: 1; }
@@ -475,3 +484,12 @@ body.pad-open .ic-nav,
     #inventoryTable td:first-child { background: var(--surface); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ─── المسجات: فوق بعض، وكل وحدة إلها ✕ ─── */
+.toasts { position: fixed; left: 50%; bottom: calc(var(--nav-h, 60px) + 20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 3100; display: flex; flex-direction: column; align-items: center; gap: 8px; width: calc(100vw - 24px); pointer-events: none; }
+.toasts .toast { position: static; transform: none; opacity: 1; display: flex; align-items: center; gap: 8px; width: auto; max-width: min(100%, 560px); margin: 0; padding: 6px 16px 6px 6px; border-radius: 14px; line-height: 1.6; text-align: start; white-space: normal; animation: toast-in .2s ease-out; }
+.toasts .toast span { min-width: 0; overflow-wrap: anywhere; }
+.toasts .toast button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .16); color: inherit; font-size: 17px; font-weight: 700; cursor: pointer; pointer-events: auto; }
+body:has(#opBar.show:not(.anchored)) .toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); } /* ما تغطي لوحة الأرقام */
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .toasts .toast { animation: none; } }

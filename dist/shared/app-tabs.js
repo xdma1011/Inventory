@@ -141,6 +141,9 @@
         document.addEventListener('DOMContentLoaded', setupOpBar);
 
         document.addEventListener('DOMContentLoaded', createTable);
+        document.addEventListener('DOMContentLoaded', () => {
+            try { const m = sessionStorage.getItem('toastNext'); if (m) { sessionStorage.removeItem('toastNext'); showToast(m, 'success'); } } catch (e) {}
+        });
         // مزامنة تلقائية صامتة مع كل فتح/تحديث للصفحة — بتحدّث البيانات لو في أحدث، وبتحافظ على نشاط قاعدة بيانات Supabase (تتوقف تلقائياً بعد 7 أيام بدون أي حركة)
         document.addEventListener('DOMContentLoaded', () => { setTimeout(() => syncWithCloud(true), 800); });
 

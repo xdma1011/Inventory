@@ -576,10 +576,25 @@ function lockEditAgain() {
             const words = normalizedTerm.split(/\s+/).filter(Boolean);
             return words.length > 0 && words.every(w => haystack.includes(w));
         }
+        // كل مسج بيضل 4 ثواني على الأقل (والطويل أكثر)، وإله ✕ لحاله. مسج جديد بيطلع فوق القديم بدل ما يمسحه
         function showToast(msg, type = 'success') {
-            const t = document.getElementById('toast');
-            t.textContent = msg; t.className = `toast ${type} show`;
-            setTimeout(() => t.classList.remove('show'), 3000);
+            msg = String(msg);
+            const box = document.getElementById('toast');
+            const same = [...box.children].find(x => x.dataset.msg === msg);
+            if (same) same.remove(); // نفس المسج مرة ثانية: بيبلش وقته من جديد
+            const t = document.createElement('div'), x = document.createElement('button');
+            t.className = `toast ${type} show`;
+            t.dataset.msg = msg;
+            t.append(Object.assign(document.createElement('span'), { textContent: msg }), x);
+            x.type = 'button';
+            x.textContent = '✕';
+            x.setAttribute('aria-label', 'إغلاق');
+            x.addEventListener('pointerdown', e => e.preventDefault()); // ما تطير الخانة اللي عم تكتب فيها
+            x.addEventListener('mousedown', e => e.preventDefault());
+            x.addEventListener('click', e => { e.stopPropagation(); t.remove(); });
+            box.prepend(t);
+            while (box.children.length > 4) box.lastElementChild.remove();
+            setTimeout(() => t.remove(), Math.min(12000, Math.max(type === 'error' ? 6000 : 4000, msg.length * 90)));
         }
         function copyResultCell(cell) {
             const index = cell.dataset.index;

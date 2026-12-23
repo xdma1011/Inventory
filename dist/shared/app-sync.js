@@ -267,8 +267,8 @@
                     if (!confirm('سيتم استبدال البيانات المحفوظة هنا بمحتوى الملف (' + n + ' مفتاح). متابعة؟')) return;
                     importInProgress = true; // من هذه اللحظة: لا حفظ تلقائي، لا حفظ عند الإغلاق — الملف هو المرجع
                     Object.entries(keys).forEach(([k, v]) => { try { localStorage.setItem(k, String(v)); } catch (err) {} });
-                    showToast('تم الاستيراد — سيُعاد تحميل الصفحة الآن', 'success');
-                    setTimeout(() => location.reload(), 700);
+                    try { sessionStorage.setItem('toastNext', 'تم الاستيراد ✓'); } catch (err) {} // بتطلع بعد إعادة التحميل، عشان تنقرأ
+                    location.reload();
                 } catch (err) { showToast('فشل الاستيراد: ' + err.message, 'error'); }
             };
             reader.onerror = () => showToast('تعذر قراءة الملف', 'error');
