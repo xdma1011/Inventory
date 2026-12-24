@@ -32,7 +32,13 @@ body.view-only .view-only-badge { background: var(--warn-soft); border-color: va
 .update-btn { padding: 0 16px; border: 1px solid var(--primary); background: var(--primary); color: var(--primary-ink); cursor: pointer; }
 .update-btn:disabled { opacity: .7; }
 .view-only-badge:disabled { cursor: default; }
-.count-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.count-status { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 10px 14px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+/* شريط التقدّم: كم صنف انعد من الكل (--p من renderCountStatus) */
+.count-status::before, .count-status::after { content: ''; position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; }
+.count-status::before { width: 100%; background: var(--surface-2); }
+.count-status::after { width: calc(var(--p, 0) * 100%); background: var(--primary); border-start-end-radius: 4px; border-end-end-radius: 4px; transition: width .3s ease; }
+.count-status.done::before { background: transparent; }
+.count-status.done::after { background: var(--pos); }
 .count-status b { display: block; font-size: 16px; font-weight: 800; }
 .count-status small { font-size: 13px; color: var(--muted); }
 .count-status.done { background: var(--pos-soft); border-color: var(--pos); }
@@ -59,7 +65,7 @@ body.review-only .db-row { cursor: default; }
 .save-pill, body.dark .save-pill:not(.bad) { background: transparent; color: var(--pos); font-size: 12px; margin-inline-start: auto; }
 .save-pill.bad { background: var(--neg); color: var(--surface); }
 
-.main-actions, body.dark .main-actions { grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 0 12px; background: transparent; border: 0; }
+.main-actions, body.dark .main-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 0 12px; background: transparent; border: 0; }
 .main-actions .btn, .main-actions .btn-danger { grid-column: auto; min-height: 50px; font-size: 14px; font-weight: 700; box-shadow: none; padding: 8px 6px; }
 .main-actions .btn { text-decoration: none; }
 .main-actions .btn-wide { grid-column: 1 / -1; min-height: 44px; }

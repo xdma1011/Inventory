@@ -16,44 +16,91 @@
         background: var(--bg);
         color: var(--ink);
         min-height: 100vh;
-        padding: 28px 16px;
+        padding: 16px 16px 28px;
     }
 
     .home { max-width: 720px; margin: 0 auto; }
-    .home-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .home h1 { font-size: 26px; font-weight: 800; }
-    .home h2 { font-size: 14px; font-weight: 700; color: var(--muted); margin: 24px 2px 10px; }
 
-    .install { width: 100%; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--primary); border-radius: 14px; background: var(--primary-soft); color: var(--ink); font: 700 14px/1.6 var(--font); text-align: center; }
+    /* ─── الترويسة: بطاقة خضرا فيها الاسم والتاريخ ─── */
+    .hero {
+        position: relative;
+        overflow: hidden;
+        padding: 18px 20px 22px;
+        border-radius: 24px;
+        background: var(--primary);
+        color: var(--primary-ink);
+        box-shadow: var(--shadow);
+    }
+    /* دواير ناعمة بالخلفية — زينة بس */
+    .hero::before, .hero::after { content: ''; position: absolute; border-radius: 50%; background: currentColor; opacity: .07; pointer-events: none; }
+    .hero::before { width: 220px; height: 220px; inset-inline-end: -70px; top: -90px; }
+    .hero::after { width: 150px; height: 150px; inset-inline-start: -40px; bottom: -80px; }
+    .hero > * { position: relative; z-index: 1; }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+    .hero-mark { width: 46px; height: 46px; display: grid; place-items: center; font-size: 24px; border-radius: 14px; background: rgba(255, 255, 255, .16); }
+    .hero h1 { font-size: 27px; font-weight: 800; line-height: 1.35; }
+    .hero p { margin-top: 2px; font-size: 14px; font-weight: 500; opacity: .85; min-height: 1.6em; }
+    .hero .theme-toggle { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); color: inherit; }
+    .hero .theme-toggle:hover { border-color: currentColor; }
+    .hero .theme-toggle:focus-visible { outline-color: currentColor; }
+    body.dark .hero { background: var(--primary-soft); color: var(--ink); border: 1px solid var(--line); }
+    body.dark .hero-mark, body.dark .hero .theme-toggle { background: rgba(255, 255, 255, .07); border-color: var(--line-strong); }
+
+    .home h2 { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 700; color: var(--muted); margin: 24px 4px 10px; }
+    .home h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+    .install { width: 100%; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--primary); border-radius: 16px; background: var(--primary-soft); color: var(--ink); font: 700 14px/1.6 var(--font); text-align: center; }
     button.install { cursor: pointer; }
     [hidden] { display: none; }
 
+    /* ─── البطاقات ─── */
     .cards { display: grid; gap: 10px; }
-
     .card {
         display: flex;
         align-items: center;
         gap: 14px;
+        min-width: 0;
         background: var(--surface);
         border: 1px solid var(--line);
-        border-radius: 16px;
+        border-radius: 18px;
         padding: 14px 16px;
         color: inherit;
         text-decoration: none;
         box-shadow: var(--shadow);
-        transition: border-color .15s ease;
+        transition: border-color .15s ease, transform .15s ease;
+        -webkit-tap-highlight-color: transparent;
     }
     .card:hover, .card:focus-visible { border-color: var(--primary); outline: none; }
-    .card:active { background: var(--surface-2); }
-    .card .icon { flex: 0 0 48px; height: 48px; display: grid; place-items: center; font-size: 25px; background: var(--primary-soft); border-radius: 12px; }
-    .card b { display: block; font-size: 16.5px; font-weight: 700; }
+    .card:focus-visible { box-shadow: 0 0 0 3px var(--primary-soft); }
+    .card:active { background: var(--surface-2); transform: scale(.98); }
+    .card .icon { flex: 0 0 50px; width: 50px; height: 50px; display: grid; place-items: center; font-size: 26px; background: var(--primary-soft); border-radius: 15px; }
+    .card .txt { min-width: 0; }
+    .card b { display: block; font-size: 16px; font-weight: 700; line-height: 1.5; }
     .card small { display: block; font-size: 13px; line-height: 1.6; color: var(--muted); }
-    .card::after { content: '‹'; margin-inline-start: auto; font-size: 22px; color: var(--muted); }
+    .card::after { content: '‹'; margin-inline-start: auto; font-size: 22px; line-height: 1; color: var(--line-strong); }
+
+    /* الفروع: 3 مربعات جنب بعض — أول شي بتدور عليه */
+    .cards.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tiles .card { flex-direction: column; gap: 8px; padding: 16px 6px 13px; text-align: center; }
+    .tiles .card::after { display: none; }
+    .tiles .card .icon { flex: none; width: 54px; height: 54px; font-size: 28px; border-radius: 17px; }
+    .tiles .card b { font-size: 15px; }
+    .tiles .card small { font-size: 12px; }
 
     @media (min-width: 640px) {
-        body { padding-top: 56px; }
-        .cards { grid-template-columns: 1fr 1fr; }
+        body { padding-top: 40px; }
+        .hero { padding: 24px 28px 30px; }
+        .hero h1 { font-size: 32px; }
+        .hero p { font-size: 15px; }
+        .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .card, .tiles .card { flex-direction: column; gap: 10px; padding: 22px 12px 18px; text-align: center; }
+        .card::after { display: none; }
+        .card .icon, .tiles .card .icon { flex: none; width: 58px; height: 58px; font-size: 30px; border-radius: 18px; }
+        .card b, .tiles .card b { font-size: 16.5px; }
+        .card small, .tiles .card small { font-size: 13px; }
+        .card:hover { transform: translateY(-2px); }
     }
+    @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover, .card:active { transform: none; } }
 </style>
 </head>
 <body>
@@ -61,26 +108,40 @@
 <script src="shared/pwa.js"></script>
 
 <main class="home">
-    <div class="home-top"><h1>نظام جرد المطعم</h1><button type="button" class="theme-toggle">🌙 ليلي</button></div>
+    <header class="hero">
+        <div class="hero-top"><span class="hero-mark" aria-hidden="true">📋</span><button type="button" class="theme-toggle">🌙 ليلي</button></div>
+        <h1>نظام جرد المطعم</h1>
+        <p id="heroDate"></p>
+    </header>
 
     <button type="button" class="install" id="installBtn" hidden>📲 نزّل التطبيق على الموبايل — بيفتح بدون نت</button>
     <p class="install" id="installHint" hidden>📲 لتنزيله على الآيفون: من Safari اكبس «مشاركة» وبعدها «إضافة إلى الشاشة الرئيسية»</p>
 
     <h2>الفروع</h2>
-    <div class="cards">
-        <a class="card" href="gardens/index.html"><span class="icon">🌿</span><span><b>الجاردنز</b><small>جرد ومتابعة المخزون</small></span></a>
-        <a class="card" href="marj/index.html"><span class="icon">🏙️</span><span><b>مرج الحمام</b><small>جرد ومتابعة المخزون</small></span></a>
-        <a class="card" href="central/index.html"><span class="icon">🏬</span><span><b>المركزي</b><small>جرد المستودع المركزي</small></span></a>
+    <div class="cards tiles">
+        <a class="card" href="gardens/index.html"><span class="icon">🌿</span><span class="txt"><b>الجاردنز</b><small>جرد الفرع</small></span></a>
+        <a class="card" href="marj/index.html"><span class="icon">🏙️</span><span class="txt"><b>مرج الحمام</b><small>جرد الفرع</small></span></a>
+        <a class="card" href="central/index.html"><span class="icon">🏬</span><span class="txt"><b>المركزي</b><small>جرد المستودع</small></span></a>
     </div>
 
     <h2>الأدوات</h2>
     <div class="cards">
-        <a class="card" href="purchasing/index.html"><span class="icon">🛒</span><span><b>المشتريات</b><small>الحدود الدنيا والموردين لكل الفروع</small></span></a>
-        <a class="card" href="transfer/index.html"><span class="icon">🚚</span><span><b>تحويل الصحون والتعبئة</b><small>ملف تحويل جاهز لفوديكس</small></span></a>
-        <a class="card" href="branch-transfer.html"><span class="icon">🔄</span><span><b>المنقولات بين الفروع</b><small>نقل المخزون بين الفروع</small></span></a>
+        <a class="card" href="purchasing/index.html"><span class="icon">🛒</span><span class="txt"><b>المشتريات</b><small>الحدود الدنيا والموردين لكل الفروع</small></span></a>
+        <a class="card" href="transfer/index.html"><span class="icon">🚚</span><span class="txt"><b>تحويل الصحون والتعبئة</b><small>ملف تحويل جاهز لفوديكس</small></span></a>
+        <a class="card" href="branch-transfer.html"><span class="icon">🔄</span><span class="txt"><b>المنقولات بين الفروع</b><small>نقل المخزون بين الفروع</small></span></a>
     </div>
 </main>
 
+<script>
+    // تحية وتاريخ اليوم بالترويسة
+    (function () {
+        try {
+            const d = new Date();
+            const hi = d.getHours() >= 5 && d.getHours() < 12 ? 'صباح الخير' : 'مسا الخير';
+            document.getElementById('heroDate').textContent = hi + ' · ' + d.toLocaleDateString('ar-JO-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+        } catch (e) {}
+    })();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="shared/supabase-client.js"></script>
 <script>

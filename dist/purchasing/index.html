@@ -22,9 +22,11 @@
 
     .wrap { max-width: 720px; margin: 0 auto; }
 
-    .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    /* شاشة ضيقة: الروابط بتطلع سطر فوق العنوان بدل ما العنوان ينكسر سطرين */
+    .top-bar { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 18px; }
     .top-bar a.home-link { color: var(--muted); text-decoration: none; font-size: 13px; }
-    .top-bar h1 { font-size: 20px; font-weight: 800; }
+    .top-bar h1 { font-size: 20px; font-weight: 800; white-space: nowrap; }
+    .top-bar .top-links { margin-inline-start: auto; }
 
     .branch-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
     .branch-tab {

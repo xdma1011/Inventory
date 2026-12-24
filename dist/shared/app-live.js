@@ -116,6 +116,7 @@
             const done = VIEW_ONLY ? viewerInfo && viewerInfo.done : getDone();
             const editedAfter = VIEW_ONLY && done && viewerInfo.stamp && new Date(viewerInfo.stamp) - new Date(done) > 1000;
             box.classList.toggle('done', !!done);
+            box.style.setProperty('--p', total ? counted / total : 0); // شريط التقدّم بأسفل البطاقة
             document.getElementById('csTitle').textContent = done ? `✅ خلص الجرد — ${liveTime(done)}` : counted ? '⏳ الجرد شغّال' : 'ما بدأ الجرد';
             const notes = [`انعد ${counted} من ${total}`];
             if (editedAfter) notes.push('صار تعديل بعد الإنهاء');
