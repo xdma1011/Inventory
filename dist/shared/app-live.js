@@ -197,9 +197,10 @@
             onOwnerCopy();
         }
 
-        // رابط المراجعة: السوبر فايزر بيكتب خاناته هو بس (app-sup.js)، والفروقات بتطلع بالجلب أو بكبسة صاحب الجرد. ما بينفتح بكلمة السر
+        // رابط المراجعة: السوبر فايزر بيكتب خاناته هو بس (app-sup.js)، والفروقات بتطلع برمز أو بكبسة صاحب الجرد. ما بينفتح بكلمة السر
+        const reviewUrl = () => location.origin + location.pathname + '?view=1';
         async function copyReviewLink() {
-            const url = location.origin + location.pathname + '?view=1';
+            const url = reviewUrl();
             try { await navigator.clipboard.writeText(url); showToast('انتسخ رابط السوبر فايزر ✓ ابعتله ياه', 'success'); } catch (e) { fallbackCopy(url); }
         }
 

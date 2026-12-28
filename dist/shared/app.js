@@ -28,7 +28,7 @@ const VIEW_ONLY = FORCE_VIEW_PARAM || !isEditUnlocked();
 (function applyViewOnlyMode() {
     if (!VIEW_ONLY) return;
     // أزرار/عناصر البحث والفلترة مسموحة — هي عرض بس ما بتعدّل ولا بترفع أي بيانات
-    const allowIds = new Set(['searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'waTextInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
+    const allowIds = new Set(['supKeyInput', 'searchInput', 'historySearchInput', 'cardSearchInput', 'toolsSearchInput', 'historyFromSelect', 'historyToSelect', 'visSearchInput', 'passwordInput', 'waNumberInput', 'waTextInput', 'omBuy_0', 'omBuy_1', 'omBuy_2', 'omBuy_3', 'odd_absG', 'odd_absPC', 'odd_absB', 'odd_zero']);
     function lockNode(node) {
         if (!(node instanceof Element)) return;
         if (node.matches && node.matches('input, select, textarea') && !allowIds.has(node.id) && !node.matches('.sup-in, .sup-free')) {

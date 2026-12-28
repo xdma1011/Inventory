@@ -7,9 +7,44 @@
         const supFilled = data => Object.values(data || {}).filter(e => cleanSup(e)).length;
         const supBad = v => !!String(v || '').trim() && !exprIsValid(v);
 
-        // الفروقات ظاهرة عند السوبر فايزر؟ كبستك (supMeta.show) بتغلب، وبلاها: بتظهر مع الجلب. جرد جديد = supMeta جديد، فبترجع مخفية
-        const supShown = m => m ? (m.show === undefined ? !!m.at : m.show) : false;
-        const keepShow = () => supMeta.show === undefined ? {} : { show: supMeta.show }; // بلا مفتاح فاضي: بيخلّي كل حفظ يبين كأنه تعديل
+        // الفروقات على رابط المراجعة مخفية دايماً، إلا: كبستك «أظهر» (supMeta.show، للكل)، أو رمز (supMeta.code، للي كتبه بس).
+        // رمز جديد بيبطّل القديم، وجرد جديد = supMeta جديد، فبترجع مخفية. الرمز نفسه ما بينحفظ، بصمته بس
+        const SUP_KEY_LS = 'supKey_' + (window.BRANCH_ID || 'gardens') + '_v1';
+        const supKey = () => { try { return localStorage.getItem(SUP_KEY_LS); } catch (e) { return null; } };
+        let supKeyNow = supKey();
+        const supShown = m => !!m && (m.show === true || (FORCE_VIEW_PARAM && !!m.code && m.code === supKeyNow));
+        const keepShow = () => Object.assign({}, supMeta.show === undefined ? null : { show: supMeta.show }, supMeta.code ? { code: supMeta.code } : null); // بلا مفتاح فاضي: بيخلّي كل حفظ يبين كأنه تعديل
+        async function supCodeHash(code) {
+            const text = [window.BRANCH_ID || 'gardens', supMeta.sid, code].join(':');
+            return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        // عندك: كل كبسة نسخ = رمز جديد، والقديم بيبطّل عند اللي معه
+        async function copyReviewLinkWithCode() {
+            if (VIEW_ONLY) return;
+            const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+            const text = `${reviewUrl()}\nرمز الفروقات: ${code}`;
+            let copied = true;
+            try { await navigator.clipboard.writeText(text); } catch (e) { copied = false; fallbackCopy(text); }
+            supMeta = Object.assign({}, supMeta, { show: false, code: await supCodeHash(code) });
+            await publishSup(`${copied ? 'انتسخ' : 'تم'} الرابط مع رمز جديد ✓ ${code} — القديم بطّل`);
+        }
+        // عند اللي فاتح الرابط
+        function renderSupKey() {
+            const box = document.getElementById('supKeyBox');
+            if (box) box.hidden = !(FORCE_VIEW_PARAM && supMeta.code && !supShown(supMeta));
+        }
+        async function enterSupCode(ev) {
+            ev.preventDefault();
+            const el = document.getElementById('supKeyInput');
+            const code = el.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+            const hash = await supCodeHash(code);
+            if (code.length !== 6 || hash !== supMeta.code) { showToast('الرمز غلط أو بطّل. اطلب الجديد من صاحب الجرد', 'error'); el.select(); return; }
+            supKeyNow = hash;
+            try { localStorage.setItem(SUP_KEY_LS, hash); } catch (e) {}
+            el.value = '';
+            el.blur();
+            await pullForViewer(true);
+        }
 
         // ═══════════ عند صاحب الجرد: الحالة، الجلب، والرجعة عنه ═══════════
         let supRow = null; // آخر نسخة شفناها من شغله: { sid, data, at }
@@ -35,8 +70,9 @@
                 : late ? '⚠️ عدّل بعد ما جبت جرده. اجلبه من جديد'
                 : pulled ? `انضاف ${supUse.filter(Boolean).length} صنف ${liveTime(pulled)}`
                 : n ? `كتب ${n} صنف، آخر تعديل ${liveTime(supRow.at)}` : 'لسا ما كتب شي';
-            note.textContent += supShown(supMeta) ? ' · 👁️ الفروقات ظاهرة عنده' : ' · الفروقات مخفية عنه';
-            document.getElementById('supShowBtn').textContent = supShown(supMeta) ? '🙈 اخفِ الفروقات عنه' : '👁️ أظهر الفروقات عنده';
+            note.textContent += supShown(supMeta) ? ' · 👁️ الفروقات ظاهرة للكل' : supMeta.code ? ' · 🔑 الفروقات للي معه الرمز بس' : ' · الفروقات مخفية';
+            document.getElementById('supShowBtn').textContent = supShown(supMeta) ? '🙈 اخفِ الفروقات' : '👁️ أظهر الفروقات للكل';
+            document.getElementById('supKeyOffBtn').hidden = !supMeta.code || supShown(supMeta);
             if (activeBranch === (window.BRANCH_ID || 'gardens')) note.textContent += ' · صفحته على هالفرع';
             document.getElementById('supPullBtn').textContent = pulled ? '📥 جلب من جديد' : '📥 جلب جرده';
             document.getElementById('supOpenBtn').hidden = !pulled;
@@ -61,12 +97,12 @@
                 const row = await fetchSupRow();
                 const data = mergeSup(supMeta.fix, row && row.data), n = supFilled(data); // تعديلك وتعديله على نفس الصنف: الأحدث بيمشي
                 const bad = inventoryData.filter((it, i) => supProblem(i, lookupByItem(data, it))).map(it => it.name);
-                const ask = (n ? `السوبر فايزر كتب ${n} صنف.\nبينضافوا لجردك بخانة لحالهم، وبتطلعله الفروقات وبتتسكّر خاناته.` : 'السوبر فايزر ما كتب ولا صنف.\nبدك تطلعله الفروقات على جردك لحالك؟')
+                const ask = (n ? `السوبر فايزر كتب ${n} صنف.\nبينضافوا لجردك بخانة لحالهم، وبتتسكّر خاناته.` : 'السوبر فايزر ما كتب ولا صنف.\nبدك تسكّر خاناته هيك؟')
                     + (bad.length ? `\n\n⚠️ فيها غلط (سالب أو مش كاملة) وبتنحسب صفر: ${bad.join('، ')}` : '');
                 if (!confirm(ask)) return;
                 inventoryData.forEach((it, i) => { supUse[i] = cleanSup(lookupByItem(data, it)); });
-                supMeta = { sid: supMeta.sid, at: new Date().toISOString(), src: row ? row.at : '', fix: Object.fromEntries(Object.entries(supMeta.fix || {}).filter(([k, e]) => data[k] === e)) }; // اللي عدّله هو بعدك: نسخته بتمشي
-                await publishSup(n ? `انضاف جرد السوبر فايزر ✓ ${n} صنف` : 'طلعت الفروقات عند السوبر فايزر ✓');
+                supMeta = { sid: supMeta.sid, at: new Date().toISOString(), src: row ? row.at : '', fix: Object.fromEntries(Object.entries(supMeta.fix || {}).filter(([k, e]) => data[k] === e)), ...keepShow() }; // اللي عدّله هو بعدك: نسخته بتمشي
+                await publishSup(n ? `انضاف جرد السوبر فايزر ✓ ${n} صنف` : 'تسكّرت خاناته ✓');
             } catch (e) {
                 console.error('Sup pull failed', e);
                 showToast('ما قدرت أجيب جرد السوبر فايزر — تأكد من النت وجرّب كمان مرة', 'error');
@@ -84,8 +120,15 @@
             const btn = document.getElementById('supShowBtn');
             btn.disabled = true;
             supMeta = Object.assign({}, supMeta, { show: on });
-            try { await publishSup(on ? 'الفروقات ظاهرة عند السوبر فايزر ✓' : 'انخفت الفروقات عن السوبر فايزر ✓'); }
+            delete supMeta.code; // اخفاء = عن الكل، وإظهار ما بدّه رمز
+            try { await publishSup(on ? 'الفروقات ظاهرة لكل اللي معه الرابط ✓' : 'انخفت الفروقات عن الكل ✓'); }
             finally { btn.disabled = false; }
+        }
+        async function dropSupCode() {
+            if (VIEW_ONLY) return;
+            supMeta = Object.assign({}, supMeta, { show: false });
+            delete supMeta.code;
+            await publishSup('بطّل الرمز ✓ وانخفت الفروقات عن الكل');
         }
         async function reopenSup() {
             if (VIEW_ONLY || !confirm('ينشال جرد السوبر فايزر من جردك، وترجع خاناته مفتوحة وتنخفي عنه الفروقات؟\nأرقامه بتضل عنده.')) return;
@@ -358,6 +401,7 @@
             seg.hidden = VIEW_ONLY && !FORCE_VIEW_PARAM;
             seg.textContent = FORCE_VIEW_PARAM ? 'جردك' : '🍳 جرده';
             document.getElementById('segBoard').hidden = FORCE_VIEW_PARAM && !supShown(supMeta);
+            renderSupKey();
         }
         // ═══════════ مشتريات السوبر فايزر: حدوده هو، لفايدته بس — ما بتوصل لحدود صاحب الجرد ولا بتنمسح مع جرد جديد ═══════════
         const SUPMIN_ROW = (window.BRANCH_ID || 'gardens') + '__supmin', SUPMIN_LS_KEY = 'supMin_' + (window.BRANCH_ID || 'gardens') + '_v1';
