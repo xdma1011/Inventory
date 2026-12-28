@@ -473,6 +473,7 @@
         });
         const l = document.getElementById('foodicsLevelsLink');
         if (l && FOODICS_LEVELS[b]) l.href = FOODICS_LEVELS[b];
+        if (l && foodicsHref(l.href) !== l.href) { l.href = foodicsHref(l.href); l.removeAttribute('target'); }
     })();
 
 

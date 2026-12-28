@@ -464,11 +464,21 @@
         function exportAllXLSX() { exportSheetObjXLSX(mergedSheet()); }
         // كبسة «الجرد لفودكس»: الملفين (CSV + Excel) وبعدها صفحة الجرد بفوديكس
         const FOODICS_COUNTS_URL = 'https://console.foodics.com/inventory/counts';
+        // مرج الحمام: حساب فوديكس تبعه داخل على Firefox، فعلى الأندرويد روابط فوديكس بتفتح هناك. Firefox مش منزّل = المتصفح العادي.
+        function foodicsHref(url) {
+            const ua = navigator.userAgent;
+            if (window.BRANCH_ID !== 'marj' || !/Android/i.test(ua) || /Firefox/i.test(ua)) return url;
+            return url.replace('https://', 'intent://') + '#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+        }
         function exportForFoodics() {
             exportAllCSV();
             // فاصل بسيط بين التنزيلين: بعض المتصفحات بتلغي الأول لو إجا الثاني فوقه مباشرة
             setTimeout(exportAllXLSX, 350);
-            setTimeout(() => { if (!window.open(FOODICS_COUNTS_URL, '_blank')) location.href = FOODICS_COUNTS_URL; }, 800);
+            const href = foodicsHref(FOODICS_COUNTS_URL);
+            setTimeout(() => {
+                // رابط تطبيق (intent) من نفس الصفحة: بتبويب جديد ممكن يضل تبويب فاضي
+                if (href !== FOODICS_COUNTS_URL || !window.open(href, '_blank')) location.href = href;
+            }, 800);
         }
         function exportSheetCSV(sheetId) {
             const sheet = countSheets.find(s => s.id === sheetId);
