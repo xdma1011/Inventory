@@ -55,6 +55,7 @@
         <!-- جرد السوبر فايزر (المطبخ تحت): app-sup.js -->
         <div class="sup-box edit-only" id="supBox">
             <div><b>🍳 جرد السوبر فايزر</b><small id="supNote"></small></div>
+            <button type="button" class="btn" id="supShowBtn" onclick="toggleSupShow()" title="بتفتحها وبتسكّرها عنده وهو وين ما كان، بدون ما يتغيّر جرده ولا جردك">👁️ أظهر الفروقات عنده</button>
             <button type="button" class="btn" id="supWipeBtn" onclick="wipeSup()" title="بينمسح من عندك بس، وشغله بيضل عنده" hidden>🗑️ امسحه من عندي</button>
             <button type="button" class="btn" id="supOpenBtn" onclick="reopenSup()" hidden>↩️ افتحله التعديل</button>
             <button type="button" class="btn btn-strong" id="supPullBtn" onclick="pullSup()">📥 جلب جرده</button>
@@ -73,7 +74,7 @@
                 accept=".csv,.txt,.json,.xlsx,.xls,text/csv,text/comma-separated-values,text/plain,application/json,application/vnd.ms-excel,application/octet-stream">
             <button class="btn btn-strong" type="button" onclick="sendDiffWhatsApp()">💬 الفروق للسوبر فايزر</button>
             <button class="btn" type="button" onclick="sendNegativesWhatsApp()">⚠️ السوالب للسوبر فايزر</button>
-            <button class="btn edit-only" type="button" onclick="copyReviewLink()" title="بيكتب جرده بخاناته هو، والفروقات بتطلعله بعد ما تجلب جرده">👁️ نسخ رابط السوبر فايزر</button>
+            <button class="btn edit-only" type="button" onclick="copyReviewLink()" title="بيكتب جرده بخاناته هو، والفروقات بتطلعله لما تجلب جرده أو تكبس «أظهر الفروقات عنده»">👁️ نسخ رابط السوبر فايزر</button>
             <button class="btn edit-only" type="button" onclick="exportForFoodics()" title="ينزّل ملف CSV وملف Excel ويفتح صفحة الجرد بفوديكس">📦 الجرد لفودكس</button>
             <button class="btn edit-only" type="button" onclick="confirmNewInventory()">🆕 جرد جديد</button>
         </div>

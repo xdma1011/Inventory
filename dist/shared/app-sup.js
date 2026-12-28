@@ -7,6 +7,10 @@
         const supFilled = data => Object.values(data || {}).filter(e => cleanSup(e)).length;
         const supBad = v => !!String(v || '').trim() && !exprIsValid(v);
 
+        // الفروقات ظاهرة عند السوبر فايزر؟ كبستك (supMeta.show) بتغلب، وبلاها: بتظهر مع الجلب. جرد جديد = supMeta جديد، فبترجع مخفية
+        const supShown = m => m ? (m.show === undefined ? !!m.at : m.show) : false;
+        const keepShow = () => supMeta.show === undefined ? {} : { show: supMeta.show }; // بلا مفتاح فاضي: بيخلّي كل حفظ يبين كأنه تعديل
+
         // ═══════════ عند صاحب الجرد: الحالة، الجلب، والرجعة عنه ═══════════
         let supRow = null; // آخر نسخة شفناها من شغله: { sid, data, at }
         async function fetchSupRow() {
@@ -29,8 +33,10 @@
             const late = pulled && n && supRow.at > (supMeta.src || '');
             note.textContent = supMeta.wiped ? 'مسحته من عندك. شغله محفوظ عنده، و«جلب» بيرجّعه'
                 : late ? '⚠️ عدّل بعد ما جبت جرده. اجلبه من جديد'
-                : pulled ? `انضاف ${supUse.filter(Boolean).length} صنف ${liveTime(pulled)}، والفروقات ظاهرة عنده`
+                : pulled ? `انضاف ${supUse.filter(Boolean).length} صنف ${liveTime(pulled)}`
                 : n ? `كتب ${n} صنف، آخر تعديل ${liveTime(supRow.at)}` : 'لسا ما كتب شي';
+            note.textContent += supShown(supMeta) ? ' · 👁️ الفروقات ظاهرة عنده' : ' · الفروقات مخفية عنه';
+            document.getElementById('supShowBtn').textContent = supShown(supMeta) ? '🙈 اخفِ الفروقات عنه' : '👁️ أظهر الفروقات عنده';
             if (activeBranch === (window.BRANCH_ID || 'gardens')) note.textContent += ' · صفحته على هالفرع';
             document.getElementById('supPullBtn').textContent = pulled ? '📥 جلب من جديد' : '📥 جلب جرده';
             document.getElementById('supOpenBtn').hidden = !pulled;
@@ -66,6 +72,21 @@
                 showToast('ما قدرت أجيب جرد السوبر فايزر — تأكد من النت وجرّب كمان مرة', 'error');
             } finally { btn.disabled = false; renderSupBox(); }
         }
+        // بتفتح الفروقات عنده وبتسكّرها وبس: لا جرده بينضاف ولا بينشال، ولا خاناته بتتغيّر
+        async function toggleSupShow() {
+            if (VIEW_ONLY) return;
+            const on = !supShown(supMeta);
+            if (on) {
+                if (!Object.keys(systemData || {}).length) { showToast('ارفع ملف النظام أول، بدونه ما في فروقات يشوفها', 'warning'); return; }
+                const n = supMeta.at ? 0 : supFilled(supEntries());
+                if (n && !confirm(`السوبر فايزر كاتب ${n} صنف ولسا ما جلبتهم، فالفروقات اللي رح يشوفها بدون جرده.\nوإذا لسا عم يعدّ، رح يعرف الرقم المطلوب.\nبدك تظهرها؟`)) return;
+            }
+            const btn = document.getElementById('supShowBtn');
+            btn.disabled = true;
+            supMeta = Object.assign({}, supMeta, { show: on });
+            try { await publishSup(on ? 'الفروقات ظاهرة عند السوبر فايزر ✓' : 'انخفت الفروقات عن السوبر فايزر ✓'); }
+            finally { btn.disabled = false; }
+        }
         async function reopenSup() {
             if (VIEW_ONLY || !confirm('ينشال جرد السوبر فايزر من جردك، وترجع خاناته مفتوحة وتنخفي عنه الفروقات؟\nأرقامه بتضل عنده.')) return;
             supUse.fill(null);
@@ -75,7 +96,7 @@
         async function wipeSup() {
             if (VIEW_ONLY || !confirm('ينمسح جرد السوبر فايزر من عندك إنت بس، مع تعديلاتك عليه؟\nشغله بيضل كامل عنده، و«جلب» بيرجّعه.')) return;
             supUse.fill(null);
-            supMeta = { sid: supMeta.sid, at: supMeta.at, src: supMeta.src, wiped: true };
+            supMeta = { sid: supMeta.sid, at: supMeta.at, src: supMeta.src, wiped: true, ...keepShow() };
             await publishSup('انمسح من عندك ✓ وشغله ضل عنده');
         }
 
@@ -188,7 +209,7 @@
         function onOwnerCopy() {
             if (!FORCE_VIEW_PARAM) return;
             const wasRevealed = supRevealed;
-            supRevealed = !!supMeta.at;
+            supRevealed = supShown(supMeta);
             if (supMine.sid !== supMeta.sid) {
                 if (supMine.sid !== null && supFilled(supMine.data)) { try { localStorage.setItem(SUP_LS_KEY + '_prev', JSON.stringify(supMine)); } catch (e) {} } // نسخة أمان وحدة
                 supMine = { sid: supMeta.sid, data: {}, dirty: false };
@@ -197,8 +218,9 @@
                 fillSupInputs();
                 mergeSupFromCloud();
             }
-            if (!wasRevealed && supMeta.at && invView === 'sup') setInvView('board');
-            if (wasRevealed && !supMeta.at) setInvView('sup');
+            // عم يكتب جرده: التبويب بيطلعله، بس ما بننقله من خاناته
+            if (!wasRevealed && supRevealed && invView === 'sup' && (supMeta.at || !supFilled(supMine.data))) setInvView('board');
+            if (wasRevealed && !supRevealed) setInvView('sup');
             updateSupSeg();
             renderSupList();
             renderSupBuy();
@@ -254,7 +276,7 @@
         function renderSupHead() {
             const el = document.getElementById('supHead');
             if (el && !FORCE_VIEW_PARAM) { el.textContent = supMeta.at ? 'جرد السوبر فايزر اللي جلبته. تعديلك هون بيتغيّر عندك بس، وأرقامه بتضل عنده' : 'شغل السوبر فايزر لحظة بلحظة. تعديلك هون عندك بس، وبينحسب لما تجلب جرده'; return; }
-            if (el) el.textContent = supMeta.at ? '🔒 انضاف جردك، والفروقات ظاهرة' : [`كتبت ${supFilled(supMine.data)} صنف`, supState].filter(Boolean).join(' · ');
+            if (el) el.textContent = supMeta.at ? '🔒 انضاف جردك' + (supShown(supMeta) ? '، والفروقات ظاهرة' : '') : [`كتبت ${supFilled(supMine.data)} صنف`, supState, supShown(supMeta) && supFilled(supMine.data) ? 'الفروقات لسا بدون جردك' : ''].filter(Boolean).join(' · ');
         }
         // القائمة بتنبنى مرة وحدة، وبعدها بتتحدّث الأرقام بس، عشان ما تطير الخانة وهو عم يكتب
         function renderSupList() {
@@ -335,7 +357,7 @@
             const seg = document.getElementById('segSup');
             seg.hidden = VIEW_ONLY && !FORCE_VIEW_PARAM;
             seg.textContent = FORCE_VIEW_PARAM ? 'جردك' : '🍳 جرده';
-            document.getElementById('segBoard').hidden = FORCE_VIEW_PARAM && !supMeta.at;
+            document.getElementById('segBoard').hidden = FORCE_VIEW_PARAM && !supShown(supMeta);
         }
         // ═══════════ مشتريات السوبر فايزر: حدوده هو، لفايدته بس — ما بتوصل لحدود صاحب الجرد ولا بتنمسح مع جرد جديد ═══════════
         const SUPMIN_ROW = (window.BRANCH_ID || 'gardens') + '__supmin', SUPMIN_LS_KEY = 'supMin_' + (window.BRANCH_ID || 'gardens') + '_v1';
@@ -402,7 +424,7 @@
             box.innerHTML = !anyMin ? '<div class="db-empty"><b>حط حد أدنى لأي صنف تحت</b><p>لما ينزل عنه بيطلعلك هون إنه لازم تشتريه. الحدود إلك إنت بس.</p></div>'
                 : !hasFile ? '<div class="db-empty"><b>ما في ملف نظام مرفوع</b><p>لما ينرفع الملف بيطلعلك شو لازم تشتري.</p></div>'
                 : (need.length ? `<div class="db-sec"><p class="sup-title">🛒 لازم تشتري<span class="db-count">${need.length}</span></p>`
-                    + (hiddenSystem ? need.map(r => `<div class="db-row db-only"><span class="db-name">${r.name}</span></div>`).join('') + '<p class="db-hint sup-pad">الكميات بتطلع بعد ما ينجلب جردك.</p>'
+                    + (hiddenSystem ? need.map(r => `<div class="db-row db-only"><span class="db-name">${r.name}</span></div>`).join('') + '<p class="db-hint sup-pad">الكميات بتطلع لما تنفتحلك الفروقات.</p>'
                         : '<div class="db-head"><span>الصنف</span><span>عندك</span><span>الحد</span><span>اشتري</span></div>' + need.map(r => `<div class="db-row"><span class="db-name">${r.name}</span><span class="db-n" dir="ltr">${supNum(r.have)}</span><span class="db-n" dir="ltr">${supNum(r.min)}</span><span class="db-d neg"><b dir="ltr">${supNum(r.buy)}</b><small>${r.unit}</small></span></div>`).join(''))
                     + '</div>' : '<div class="db-empty"><b>✅ ما في شي تحت حدودك</b></div>')
                 + (none.length ? `<p class="db-foot">⚠️ مش بالملف: ${none.join('، ')}</p>` : '');

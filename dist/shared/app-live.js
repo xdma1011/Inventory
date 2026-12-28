@@ -2,7 +2,7 @@
         const DONE_LS_KEY = 'countDone_' + (window.BRANCH_ID || 'gardens') + '_v1';
         let viewerInfo = null;    // آخر نسخة عرضها السوبر فايزر: { stamp, done, updatedAt }
         let viewerHistory = null; // أرشيف السحابة للعرض بس — ما بينكتب على الجهاز
-        let hiddenSystem = null;  // رابط المراجعة قبل ما ينجلب جرد السوبر فايزر: أرصدة النظام مخفية عنه
+        let hiddenSystem = null;  // رابط المراجعة والفروقات مخفية عن السوبر فايزر (supShown): أرصدة النظام مخفية عنه
         let viewerBusy = false, viewerAgain = false; // Again = وصلت إشارة واحنا عم نحمّل
 
         // ─── التحديث التلقائي: إنت بتشغّله وبتحدد السرعة عندك وعند صفحة المراجعة (بتوصلها مع الجرد: payload.live) ───
@@ -174,7 +174,7 @@
             }
         }
         function showCloudCopy(p, history) {
-            hiddenSystem = FORCE_VIEW_PARAM && !(p.supMeta && p.supMeta.at) ? p.systemData || {} : null;
+            hiddenSystem = FORCE_VIEW_PARAM && !supShown(p.supMeta) ? p.systemData || {} : null;
             if (hiddenSystem) p = Object.assign({}, p, { systemData: {} });
             clearCountInputs();
             itemExtras = cleanExtras(p.extras);
@@ -197,7 +197,7 @@
             onOwnerCopy();
         }
 
-        // رابط المراجعة: السوبر فايزر بيكتب خاناته هو بس (app-sup.js)، والفروقات بتطلع بعد الجلب. ما بينفتح بكلمة السر
+        // رابط المراجعة: السوبر فايزر بيكتب خاناته هو بس (app-sup.js)، والفروقات بتطلع بالجلب أو بكبسة صاحب الجرد. ما بينفتح بكلمة السر
         async function copyReviewLink() {
             const url = location.origin + location.pathname + '?view=1';
             try { await navigator.clipboard.writeText(url); showToast('انتسخ رابط السوبر فايزر ✓ ابعتله ياه', 'success'); } catch (e) { fallbackCopy(url); }
