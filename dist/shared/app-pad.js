@@ -618,12 +618,12 @@
         }
         function getUncountedItems() {
             const list = [];
-            inventoryData.forEach((it, i) => { if (isItemUncounted(i)) list.push({ it, i }); });
+            inventoryData.forEach((it, i) => { if (!removed[i] && isItemUncounted(i)) list.push({ it, i }); });
             return list;
         }
         function openUncountedModal() {
             const list = getUncountedItems();
-            document.getElementById('uncountedTitle').textContent = `📭 لسا ما اتعد (${list.length} من ${inventoryData.length})`;
+            document.getElementById('uncountedTitle').textContent = `📭 لسا ما اتعد (${list.length} من ${activeCount()})`;
             const box = document.getElementById('uncountedList');
             box.innerHTML = list.length
                 ? list.map(({ it, i }) => `<div class="uncounted-row" onclick="jumpToUncountedItem(${i})"><span>${it.name}</span><span class="uncounted-sku">${it.sku}</span></div>`).join('')

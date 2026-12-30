@@ -263,8 +263,10 @@
         function buildSheetRows(sheet) {
             const rows = [['Inventory Item Name', 'Inventory Item SKU', 'Storage quantity', 'Ingredients quantity', 'Inventory Count ID']];
             const missing = [];
+            let out = 0;
             sheet.items.forEach(entry => {
                 const idx = findPageIndex(entry);
+                if (removed[idx]) { out++; return; } // مشيولة من هالجرد: ما بتنزل بالملف أبداً
                 let qty = '';
                 let ing = '';
                 if (idx >= 0) {
@@ -274,7 +276,7 @@
                 } else { missing.push(entry.n); }
                 rows.push([entry.n, entry.s, qty, ing, '']);
             });
-            return { rows, missing };
+            return { rows, missing, out };
         }
         // اسم ملف الجرد: واضح إنه هو اللي بنرفعه على فوديكس (مش تقرير مستويات المخزون)
         function countFileName(sheet, ext) {
@@ -290,11 +292,11 @@
         }
         function exportSheetObjXLSX(sheet) {
             if (!sheet) return;
-            const { rows, missing } = buildSheetRows(sheet);
+            const { rows, missing, out } = buildSheetRows(sheet);
             const bytes = xlsxFromRows(rows, sheet.title);
             downloadFile(bytes, countFileName(sheet, 'xlsx'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
             if (missing.length) showToast(`⚠️ ${sheet.title}: بدون كمية (${missing.join('، ')})`, 'warning');
-            else showToast(`✅ Excel ${sheet.title} جاهز للاستيراد في Foodics`, 'success');
+            else showToast(`✅ Excel ${sheet.title} جاهز للاستيراد في Foodics${removedNote(out)}`, 'success');
         }
         // ربط عنوان القسم بالجدول بشيت الجرد الموافق له
         // يبني كائن شيت مؤقت من نطاق أصناف بالجدول (للأقسام البصرية التي ليست شيت فوديكس واحد مباشر)

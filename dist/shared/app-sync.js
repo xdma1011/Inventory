@@ -158,6 +158,7 @@
                 });
                 tareUse[i] = [];
                 supUse[i] = null;
+                removed[i] = false;
             });
         }
         async function forcePullFromCloud() {
@@ -279,6 +280,7 @@
         // بيفضّي أرقام الجرد بس. إعدادات الأصناف بتضل: أوزان العلب، الكرتونة، التعليقات، الحد الأدنى، ومعامل الباتش
         function resetInventoryState() {
             supUse.fill(null);
+            removed.fill(false); // كل المواد المشيولة بترجع
             supMeta = { sid: Date.now().toString(36), at: null }; // جرد جديد: خانات السوبر فايزر بتبلش من الصفر
             inventoryData.forEach((_, i) => {
                 tareUse[i] = []; // الطرح لهالجرد بس — الأوزان والتعليقات نفسها بتضل محفوظة
@@ -368,6 +370,7 @@
                 };
                 if (tareUse[i].length) entry.tareUse = cleanTareUse(tareUse[i]);
                 if (supUse[i]) entry.sup = supUse[i];
+                if (removed[i]) entry.out = 1;
                 if (supUse[i] || INPUT_NAMES.some(n => entry[n] !== '')) hasAnyValue = true;
                 data[key] = entry;
             });
@@ -411,7 +414,7 @@
 
         // يحسب الناتج النهائي لصنف من نسخة أرشيف (بدون لمس الجدول الحالي) — نفس معادلة calculateRow تماماً
         function computeSnapshotTotal(item, entry, snapBatchFactors) {
-            if (!entry) return null;
+            if (!entry || entry.out) return null; // مشيولة من هداك الجرد = ما انعدت
             const packageSize = parseFloat(entry.packageSize) || 1;
             const input1 = evaluateExpression(entry.input1);
             const input2 = evaluateExpression(entry.input2);
@@ -604,7 +607,7 @@
         // مجاميع الماتركس والمياه لملفات التصدير (ما عادت معروضة بالصفحة)
         function drinkSums() {
             const fmt = (n, d) => n.toLocaleString('en-US', { maximumFractionDigits: d });
-            const sum = (cat, f) => inventoryData.reduce((t, it, i) => it.category === cat ? t + f(i) : t, 0);
+            const sum = (cat, f) => inventoryData.reduce((t, it, i) => it.category === cat && !removed[i] ? t + f(i) : t, 0);
             return { matrix: fmt(sum('matrix', getRawResult), 2), water: fmt(sum('water', getRawResult), 2), boxes: fmt(sum('matrix', i => sumKs(i, PKG_KS)), 0) + ' صندوق' };
         }
         function exportToText() {
@@ -612,6 +615,7 @@
             let t = 'نظام الجرد - الجاردنز\n22-FEB-2026\n' + '='.repeat(100) + '\n';
             t += 'الناتج\tالفرق\tالحد الأدنى\tالمادة\tSKU\tوحدة\t1\t2\t3\t4\t5\t6\n' + '-'.repeat(100) + '\n';
             inventoryData.forEach((_, i) => {
+                if (removed[i]) return;
                 t += `${document.getElementById(`result-${i}`).textContent}\t${document.getElementById(`diffValue-${i}`).textContent}\t${minValues[i] || 0}\t${inventoryData[i].name}\t${inventoryData[i].sku}\t${inventoryData[i].unit}\t${document.getElementById(`input1-${i}`).value || '0'}\t${document.getElementById(`input2-${i}`).value || '0'}\t${document.getElementById(`input3-${i}`).value || '0'}\t${document.getElementById(`input4-${i}`).value || '0'}\t${document.getElementById(`input5-${i}`).value || '0'}\t${document.getElementById(`input6-${i}`).value || '0'}\t${document.getElementById(`input7-${i}`).value || '0'}\t${document.getElementById(`input8-${i}`).value || '0'}\n`;
             });
             t += `\n${document.getElementById('grandTotal').textContent}\nمجموع الماتركس: ${sums.matrix}\nمجموع المياه: ${sums.water}\nصناديق الماتركس: ${sums.boxes}\n`;
@@ -629,6 +633,7 @@
             ];
             let html = '<table border="1" dir="rtl"><thead><tr><th>الناتج</th><th>باتش/1000</th><th>الكمية الخام</th><th>الفرق</th><th>الحد الأدنى</th><th>المادة</th><th>SKU</th><th>وحدة</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody>';
             inventoryData.forEach((_, i) => {
+                if (removed[i]) return;
                 const f = getBatchFactor(i);
                 const bq = f ? parseFloat((getRawResult(i) / f * 1000).toFixed(2)) : '';
                 html += `<tr><td>${document.getElementById(`result-${i}`).textContent}</td><td>${f || ''}</td><td>${bq}</td><td>${document.getElementById(`diffValue-${i}`).textContent}</td><td>${minValues[i] || 0}</td><td>${escHtml(inventoryData[i].name)}</td><td>${inventoryData[i].sku}</td><td>${inventoryData[i].unit}</td><td>${escHtml(document.getElementById(`input1-${i}`).value || '0')}</td><td>${escHtml(document.getElementById(`input2-${i}`).value || '0')}</td><td>${escHtml(document.getElementById(`input3-${i}`).value || '0')}</td><td>${escHtml(document.getElementById(`input4-${i}`).value || '0')}</td><td>${escHtml(document.getElementById(`input5-${i}`).value || '0')}</td><td>${escHtml(document.getElementById(`input6-${i}`).value || '0')}</td><td>${escHtml(document.getElementById(`input7-${i}`).value || '0')}</td><td>${escHtml(document.getElementById(`input8-${i}`).value || '0')}</td></tr>`;
@@ -639,7 +644,7 @@
             html += `<p><strong>صناديق الماتركس (أول 3): ${sums.boxes}</strong></p>`;
             html += `<p><strong>مجموع المياه (جرد): ${sums.water}</strong></p>`;
             // صفوف فارغة حتى نصل الصف 300 بالضبط ثم نطبع الحمولات في A300 / A301 / A302
-            const rowsSoFar = 1 + inventoryData.length + 4; // صف العناوين + الأصناف + 4 أسطر المجاميع
+            const rowsSoFar = 1 + activeCount() + 4; // صف العناوين + الأصناف + 4 أسطر المجاميع
             let padTable = '<table>';
             for (let r = rowsSoFar + 1; r < 300; r++) padTable += '<tr><td></td></tr>';
             zPayloads.forEach(pl => { padTable += `<tr><td>${escHtml(pl)}</td></tr>`; });
@@ -651,7 +656,7 @@
         }
         function copyAllToClipboard() {
             let t = 'الناتج\tالفرق\tالحد الأدنى\tالمادة\tSKU\tوحدة\t1\t2\t3\t4\t5\t6\n';
-            inventoryData.forEach((_, i) => { t += `${document.getElementById(`result-${i}`).textContent.replace(/,/g, '')}\t${document.getElementById(`diffValue-${i}`).textContent}\t${minValues[i] || 0}\t${inventoryData[i].name}\t${inventoryData[i].sku}\t${inventoryData[i].unit}\t${document.getElementById(`input1-${i}`).value || '0'}\t${document.getElementById(`input2-${i}`).value || '0'}\t${document.getElementById(`input3-${i}`).value || '0'}\t${document.getElementById(`input4-${i}`).value || '0'}\t${document.getElementById(`input5-${i}`).value || '0'}\t${document.getElementById(`input6-${i}`).value || '0'}\t${document.getElementById(`input7-${i}`).value || '0'}\t${document.getElementById(`input8-${i}`).value || '0'}\n`; });
+            inventoryData.forEach((_, i) => { if (!removed[i]) t += `${document.getElementById(`result-${i}`).textContent.replace(/,/g, '')}\t${document.getElementById(`diffValue-${i}`).textContent}\t${minValues[i] || 0}\t${inventoryData[i].name}\t${inventoryData[i].sku}\t${inventoryData[i].unit}\t${document.getElementById(`input1-${i}`).value || '0'}\t${document.getElementById(`input2-${i}`).value || '0'}\t${document.getElementById(`input3-${i}`).value || '0'}\t${document.getElementById(`input4-${i}`).value || '0'}\t${document.getElementById(`input5-${i}`).value || '0'}\t${document.getElementById(`input6-${i}`).value || '0'}\t${document.getElementById(`input7-${i}`).value || '0'}\t${document.getElementById(`input8-${i}`).value || '0'}\n`; });
             navigator.clipboard.writeText(t).then(() => showToast('تم نسخ جميع البيانات!', 'success'));
         }
         function downloadFile(content, filename, mimeType) {

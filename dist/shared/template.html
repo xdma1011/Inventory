@@ -152,6 +152,7 @@
                 <button type="button" id="segBoard" onclick="setInvView('board')">الفروقات</button>
                 <button type="button" id="segTable" onclick="setInvView('table')">الجدول الكامل</button>
                 <button type="button" id="segNeg" onclick="setInvView('neg')" title="أصناف رصيدها بالنظام بالسالب">غير مدخل <span class="seg-count" id="segNegCount" hidden></span></button>
+                <button type="button" id="segOut" onclick="setInvView('out')" title="مواد شلتها من هالجرد" hidden>🗑️ المشيولة <span class="seg-count" id="segOutCount" hidden></span></button>
                 <button type="button" id="segBuy" onclick="setInvView('buy')" hidden>مشترياتك <span class="seg-count" id="segBuyCount" hidden></span></button>
             </div>
             <div class="search-box">
@@ -477,6 +478,7 @@
             <div class="icard-name" id="icardName"></div>
             <div class="icard-sku" id="icardSku"></div>
             <div class="icard-note" id="icardNote" hidden></div>
+            <div class="icard-out" id="icardOut" hidden><span>🗑️ مشيولة من هالجرد</span><button type="button" class="btn edit-only" onclick="askRemove([cardIdx], false)">↩️ رجّعها</button></div>
             <div class="icard-results">
                 <div class="icard-total"><small>الناتج</small><b id="icardTotal" dir="ltr">0</b> <span id="icardUnit"></span></div>
                 <div class="icard-diff" id="icardDiff">—</div>
@@ -501,6 +503,7 @@
             <div class="icard-actions">
                 <button type="button" id="icardUndoBtn" style="display:none" onclick="undoLastAdd()">↩️ تراجع عن آخر إضافة</button>
                 <button type="button" onclick="confirmMergeCard()">🧮 تجميع الخانات</button>
+                <button type="button" id="icardOutBtn" onclick="askRemove([cardIdx], true)">🗑️ شيلها من هالجرد</button>
             </div>
             <!-- وزن العلبة الفاضية + تعليق: بأسفل البطاقة -->
             <div class="icard-extras" id="icardExtras">
@@ -647,6 +650,7 @@
   <script src="../shared/app-barcode.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-cards.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-sup.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
+  <script src="../shared/app-removed.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-tabs.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/supplier-popup.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>
   <script src="../shared/app-shop.js" onerror="alert('جزء من الصفحة ما تحمّل. سكّرها وافتحها مرة ثانية قبل ما تعدّل.')"></script>

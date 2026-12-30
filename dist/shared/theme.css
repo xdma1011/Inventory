@@ -519,3 +519,15 @@ body:has(#opBar.show:not(.anchored)) .toasts { bottom: auto; top: calc(12px + en
 .trf-clinks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .trf-clinks label, .trf-clinks a { flex: 1 1 140px; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 13px; text-decoration: none; cursor: pointer; }
 .trf-one { width: 100%; min-height: 44px; margin-top: 10px; background: none; border: 1px dashed var(--primary); border-radius: 10px; color: var(--primary); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+/* مواد مشيولة من الجرد الحالي */
+#tableBody tr.row-out { display: none !important; }
+.out-hint { color: var(--muted); font-size: 13px; line-height: 1.7; margin: 4px 4px 10px; }
+.out-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
+.out-row b, .out-row small { display: block; }
+.out-row small { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.out-row .btn, .icard-out .btn { flex: 0 0 auto; width: auto; min-height: 44px; }
+.out-row > span { flex: 1; min-width: 0; }
+.row-out-btn { padding: 8px; }
+.out-all { width: 100%; min-height: 48px; margin-top: 4px; }
+.icard-out { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 10px 14px; margin: 8px 0; font-weight: 700; }
+.icard-out[hidden], #icardOutBtn[hidden] { display: none; }

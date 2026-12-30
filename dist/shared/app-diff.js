@@ -13,6 +13,7 @@
             const top = [], rest = [], bySku = {}, zeroRows = [];
             let zero = 0, noSys = 0;
             inventoryData.forEach((it, i) => {
+                if (removed[i]) return;
                 const sys = systemData[it.sku.toLowerCase()];
                 if (sys === undefined) { noSys++; return; }
                 const qty = parseFloat((document.getElementById(`result-${i}`) || { textContent: '0' }).textContent.replace(/,/g, '')) || 0;
@@ -42,25 +43,26 @@
         let invView = FORCE_VIEW_PARAM ? 'sup' : 'board'; // رابط المراجعة: خانات السوبر فايزر أول، والفروقات بعد ما ينجلب جرده
         const boardOpen = {}; // أي قسم فتحه أو سكّره المستخدم بيضل على حاله مع كل تحديث
         function setInvView(v) {
-            invView = v === 'table' || v === 'neg' || (v === 'sup' && (FORCE_VIEW_PARAM || !VIEW_ONLY)) || (v === 'buy' && FORCE_VIEW_PARAM) ? v : 'board';
+            invView = v === 'table' || v === 'neg' || (v === 'out' && !FORCE_VIEW_PARAM) || (v === 'sup' && (FORCE_VIEW_PARAM || !VIEW_ONLY)) || (v === 'buy' && FORCE_VIEW_PARAM) ? v : 'board';
             if (!FORCE_VIEW_PARAM) try { localStorage.setItem(INV_VIEW_LS_KEY, invView); } catch (e) {}
             applyInvView();
         }
         function applyInvView() {
             document.querySelector('.container').dataset.view = invView;
-            [['segBoard', 'board'], ['segTable', 'table'], ['segNeg', 'neg'], ['segSup', 'sup'], ['segBuy', 'buy']].forEach(([id, v]) => {
+            [['segBoard', 'board'], ['segTable', 'table'], ['segNeg', 'neg'], ['segOut', 'out'], ['segSup', 'sup'], ['segBuy', 'buy']].forEach(([id, v]) => {
                 const b = document.getElementById(id);
                 b.classList.toggle('active', invView === v);
                 b.setAttribute('aria-pressed', String(invView === v));
             });
             if (invView === 'table') { updateSectionStickyOffset(); updatePin2Offset(); } // القياسات ما بتزبط والجدول مخفي
             else renderDiffBoard();
+            refreshRemovedUI();
         }
         // كل تعديل بيمر من updateDiffSummary، فبنجمّع التحديثات بدل ما نعيد الرسم مع كل صنف
         let viewsTimer = null;
         function scheduleViewsRefresh() {
             clearTimeout(viewsTimer);
-            viewsTimer = setTimeout(() => { renderCountStatus(); renderDiffBoard(); refreshCardList(); }, 120);
+            viewsTimer = setTimeout(() => { refreshRemovedUI(); renderCountStatus(); renderDiffBoard(); refreshCardList(); }, 120);
         }
         function openCardFromBoard(idx) { if (FORCE_VIEW_PARAM) return; switchMainTab('cards'); openItemCard(idx); }
         function renderDiffBoard() {
@@ -69,6 +71,7 @@
             updateMissingCount();
             if (invView === 'table' || document.querySelector('.container').style.display === 'none') return;
             if (invView === 'neg') { renderMissingEntries(box); return; }
+            if (invView === 'out') { renderRemovedList(box); return; }
             if (invView === 'sup') { renderSupList(); return; }
             if (invView === 'buy') { renderSupBuy(); return; }
             const d = collectDiffRows(true);
@@ -246,9 +249,9 @@
         function loadOddCfg() { try { return Object.assign({}, ODD_DEFAULTS, JSON.parse(localStorage.getItem(ODD_LS_KEY)) || {}); } catch (e) { return Object.assign({}, ODD_DEFAULTS); } }
         function saveOddCfg(c) { try { localStorage.setItem(ODD_LS_KEY, JSON.stringify(c)); } catch (e) {} }
         function isItemTouched(i) {
-            return !!supUse[i] || INPUT_NAMES.some(n => {
+            return !removed[i] && (!!supUse[i] || INPUT_NAMES.some(n => {
                 const el = document.getElementById(`${n}-${i}`); return el && String(el.value || '').trim() !== '';
-            });
+            }));
         }
         function collectOddRows() {
             const cfg = loadOddCfg();
@@ -258,7 +261,7 @@
             const rows = [];
             inventoryData.forEach((it, i) => {
                 const sys = sysAll[it.sku.toLowerCase()];
-                if (sys === undefined) return;
+                if (sys === undefined || removed[i]) return;
                 const touched = isItemTouched(i);
                 if (!touched && !cfg.zero) return; // اللي ما انعد ما بنحسبه غير منطقي إلا إذا طلبت
                 const cnt = parseFloat((document.getElementById(`result-${i}`) || { textContent: '0' }).textContent.replace(/,/g, '')) || 0;
@@ -487,22 +490,10 @@
         }
         function exportSheetObjCSV(sheet) {
             if (!sheet) return;
-            const rows = ['Inventory Item Name,Inventory Item SKU,Storage quantity,Ingredients quantity,Inventory Count ID'];
-            let missing = [];
-            sheet.items.forEach(entry => {
-                const idx = findPageIndex(entry);
-                let qty = '';
-                let ing = '';
-                if (idx >= 0) {
-                    ing = ingredientsValueFor(idx);
-                    // لو صنف باتش وفعّلنا عمود Ingredients: يكفي عمود واحد، لا داعي لتكرار نفس الكمية بوحدتين
-                    qty = (exportIngredients && ing !== '') ? '' : parseFloat(getRawResult(idx).toFixed(5));
-                } else { missing.push(entry.n); }
-                rows.push([csvEscape(entry.n), csvEscape(entry.s), qty, ing, ''].join(','));
-            });
-            const csv = '\uFEFF' + rows.join('\r\n');
+            const { rows, missing, out } = buildSheetRows(sheet);
+            const csv = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
             downloadFile(csv, countFileName(sheet, 'csv'), 'text/csv;charset=utf-8');
             if (missing.length) showToast(`⚠️ ${sheet.title}: بدون كمية (${missing.join('، ')}) — عبّئها يدوياً`, 'warning');
-            else showToast(`✅ CSV ${sheet.title} جاهز للاستيراد`, 'success');
+            else showToast(`✅ CSV ${sheet.title} جاهز للاستيراد${removedNote(out)}`, 'success');
         }
 

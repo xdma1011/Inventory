@@ -116,6 +116,7 @@ function lockEditAgain() {
         const minValues = new Array(inventoryData.length).fill(0);
         // جرد السوبر فايزر اللي انجلب (app-sup.js): لكل صنف { p: طرود, u: حبات, c: كراتين } — لحاله، وما بيلمس خانات الجرد
         const supUse = inventoryData.map(() => null);
+        const removed = inventoryData.map(() => false); // مواد مشيولة من الجرد الحالي بس (app-removed.js)
         const supTotals = inventoryData.map(() => 0), ownTotals = inventoryData.map(() => 0);
         let supMeta = { sid: '', at: null }; // sid = رقم الجرد الحالي (بيتغيّر مع المسح والجرد الجديد)، at = وقت الجلب
         const SUP_CELLS = ['u', 'u2', 'u3']; // خاناته الثلاث
@@ -235,7 +236,7 @@ function lockEditAgain() {
 <td class="batch-cell" data-col="batch"><input type="text" inputmode="decimal" autocomplete="off" readonly id="batchf-${index}" value="${lookupByItem(batchFactors, item) !== undefined ? lookupByItem(batchFactors, item) : ''}" oninput="onFactorInput(this, ${index})" ondblclick="unlockFactor(this)" onblur="lockFactor(this)" onkeydown="if(event.key==='Enter') this.blur()" placeholder="—" title="كم باتش يساوي 1000 ${item.unit} — دبل كليك للتعديل"><div class="batch-result" id="batchres-${index}">—</div></td>
 <td data-col="diff"><div class="diff-cell diff-zero" id="diff-${index}"><span id="diffValue-${index}">-</span></div></td>
 <td class="min-cell" data-col="min"><input type="number" inputmode="decimal" id="min-${index}" value="0" min="0" oninput="onMinChange(${index})" placeholder="0" title="الحد الأدنى"></td>
-<td data-col="name"><div class="item-name">${item.name}${noteBtn}<button type="button" class="note-btn cmt-btn" id="cbtn-${index}" onclick="showNote(${index}, true)" title="في تعليق — اكبس تشوفه" hidden>💬</button><button type="button" class="row-merge-btn" onclick="event.stopPropagation(); confirmMerge(${index})" title="تجميع: الطرود بأول خانة طرد والحبات بأول خانة حبة">🧮</button></div></td>
+<td data-col="name"><div class="item-name">${item.name}${noteBtn}<button type="button" class="note-btn cmt-btn" id="cbtn-${index}" onclick="showNote(${index}, true)" title="في تعليق — اكبس تشوفه" hidden>💬</button><button type="button" class="row-merge-btn" onclick="event.stopPropagation(); confirmMerge(${index})" title="تجميع: الطرود بأول خانة طرد والحبات بأول خانة حبة">🧮</button><button type="button" class="row-merge-btn row-out-btn" onclick="event.stopPropagation(); askRemove([${index}], true)" title="شيل المادة من هالجرد (بترجع بكبسة)" aria-label="شيل المادة من هالجرد">🗑️</button></div></td>
 <td data-col="pkg"><select id="package-${index}" onchange="calculateRow(${index})" ${disabled}>${pkgOpts}</select></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input1-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
 <td><input type="text" inputmode="decimal" autocomplete="off" id="input2-${index}" oninput="onExprInput(this, ${index})" onkeydown="if(event.key==='Enter') lockInput(this)" ondblclick="unlockInput(this)" placeholder="0"></td>
@@ -382,6 +383,7 @@ function lockEditAgain() {
         function updateDiffSummary() {
             let totalDiff = 0, withDiff = 0, matched = 0;
             inventoryData.forEach((item, i) => {
+                if (removed[i]) return;
                 const sk = item.sku.toLowerCase();
                 if (systemData[sk] !== undefined) {
                     const manual = parseFloat(document.getElementById(`result-${i}`).textContent.replace(/,/g, '')) || 0;
@@ -398,7 +400,7 @@ function lockEditAgain() {
 
         function updateGrandTotal() {
             let grand = 0;
-            inventoryData.forEach((_, i) => grand += parseFloat(document.getElementById(`result-${i}`).textContent.replace(/,/g, '')) || 0);
+            inventoryData.forEach((_, i) => grand += removed[i] ? 0 : parseFloat(document.getElementById(`result-${i}`).textContent.replace(/,/g, '')) || 0);
             document.getElementById('grandTotal').textContent = `📊 المجموع الكلي للجرد: ${grand.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
         }
 
@@ -510,8 +512,9 @@ function lockEditAgain() {
                     const [colName, rowIndex] = this.id.split('-');
                     const row = parseInt(rowIndex);
                     let targetId = null;
-                    if (e.key === 'ArrowDown') { targetId = `${colName}-${row + 1}`; e.preventDefault(); }
-                    else if (e.key === 'ArrowUp') { targetId = `${colName}-${row - 1}`; e.preventDefault(); }
+                    const near = d => { let r = row + d; while (removed[r]) r += d; return r; }; // المشيولة مخفية: بننط عنها
+                    if (e.key === 'ArrowDown') { targetId = `${colName}-${near(1)}`; e.preventDefault(); }
+                    else if (e.key === 'ArrowUp') { targetId = `${colName}-${near(-1)}`; e.preventDefault(); }
                     else if (e.key === 'ArrowLeft') { const p = NAV_KS.indexOf(parseInt(colName.replace('input', ''))); if (p >= 0 && p < NAV_KS.length - 1) targetId = `input${NAV_KS[p + 1]}-${row}`; e.preventDefault(); }
                     else if (e.key === 'ArrowRight') { const p = NAV_KS.indexOf(parseInt(colName.replace('input', ''))); if (p > 0) targetId = `input${NAV_KS[p - 1]}-${row}`; e.preventDefault(); }
                     if (targetId) { const next = document.getElementById(targetId); if (next) { next.focus(); next.select(); } }
@@ -681,6 +684,7 @@ function lockEditAgain() {
                 else if (pendingPasswordAction === 'forcePull') forcePullFromCloud();
                 else if (pendingPasswordAction === 'sync') syncWithCloud(false);
                 else if (pendingPasswordAction === 'unlockEdit') unlockEditAndReload();
+                else if (pendingPasswordAction === 'remove') applyRemove();
                 else if (pendingPasswordAction === 'nav') location.href = pendingNavHref;
                 else clearAllData();
             }
@@ -892,6 +896,7 @@ function lockEditAgain() {
                 };
                 if (tareUse[i].length) data[key].tareUse = cleanTareUse(tareUse[i]);
                 if (supUse[i]) data[key].sup = supUse[i];
+                if (removed[i]) data[key].out = 1;
             });
             try {
                 // الوقت بيتغيّر بس لما المحتوى يتغيّر فعلاً — عليه بتعتمد المزامنة لتعرف أي جهاز شغله أحدث
@@ -930,6 +935,7 @@ function lockEditAgain() {
                         entry = Array.isArray(parsed.data) ? parsed.data[i] : null;
                     }
                     supUse[i] = entry ? cleanSup(entry.sup) : null;
+                    removed[i] = !!(entry && entry.out);
                     if (!entry) return;
                     tareUse[i] = TARE_UNIT[item.unit] ? cleanTareUse(entry.tareUse) : [];
                     const pkg = document.getElementById(`package-${i}`);

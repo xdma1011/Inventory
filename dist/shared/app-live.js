@@ -112,7 +112,7 @@
         function renderCountStatus() {
             const box = document.getElementById('countStatus');
             if (!box) return;
-            const total = inventoryData.length, counted = total - getUncountedItems().length;
+            const total = activeCount(), counted = total - getUncountedItems().length;
             const done = VIEW_ONLY ? viewerInfo && viewerInfo.done : getDone();
             const editedAfter = VIEW_ONLY && done && viewerInfo.stamp && new Date(viewerInfo.stamp) - new Date(done) > 1000;
             box.classList.toggle('done', !!done);

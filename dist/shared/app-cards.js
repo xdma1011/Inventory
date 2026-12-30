@@ -52,11 +52,11 @@
             const it = inventoryData[i], done = !isItemUncounted(i), d = liveDiffInfo(i);
             const total = document.getElementById(`result-${i}`).textContent;
             return `<div class="csr-row" role="button" onclick="openItemCard(${i})"><span class="csr-state ${done ? 'done' : ''}" aria-label="${done ? 'انعد' : 'ما انعد'}">${done ? '✓' : ''}</span>` +
-                `<span class="csr-main">${it.name}<small class="csr-sku">${it.sku}</small></span>` +
+                `<span class="csr-main">${it.name}<small class="csr-sku">${it.sku}${removed[i] ? ' · 🗑️ مشيولة' : ''}</small></span>` +
                 (done ? `<span class="csr-num"><b dir="ltr">${total}</b>${d.has ? `<small class="${d.cls}" dir="ltr">${d.text}</small>` : ''}</span>` : '') + '</div>';
         }
         function renderCardList() {
-            const all = inventoryData.map((_, i) => i), left = all.filter(isItemUncounted).length, n = all.length;
+            const all = inventoryData.map((_, i) => i).filter(i => !removed[i]), left = all.filter(isItemUncounted).length, n = all.length;
             document.getElementById('clFill').style.width = (n ? (n - left) / n * 100 : 0) + '%';
             document.getElementById('clText').textContent = `انعد ${n - left} من ${n}`;
             const label = { all: 'الكل', left: 'لسا ما انعد', diff: 'فيه فرق' };
@@ -156,7 +156,7 @@
             const frag = document.createDocumentFragment();
             const shown = [];
             inventoryData.forEach((item, i) => {
-                if (term && !itemMatchesSearch(item, term)) return;
+                if (removed[i] || (term && !itemMatchesSearch(item, term))) return;
                 shown.push(i);
                 const card = document.createElement('div');
                 card.className = 'gcard';
@@ -224,6 +224,7 @@
             tareEditMode = false;
             refreshCardResults(idx);
             renderCardExtras(idx);
+            renderCardOut(idx);
             if (focusFirstEmpty) {
                 let target = null;
                 for (const k of ROW_KS) {
