@@ -511,3 +511,11 @@ body.pad-open .ic-nav,
 body:has(#opBar.show:not(.anchored)) .toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); } /* ما تغطي لوحة الأرقام */
 @keyframes toast-in { from { opacity: 0; transform: translateY(16px); } }
 @media (prefers-reduced-motion: reduce) { .toasts .toast { animation: none; } }
+/* تحويل كل المركزي */
+.trf-all { width: 100%; min-height: 50px; background: var(--surface); color: var(--primary); border: 2px solid var(--primary); border-radius: 12px; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+.trf-all.on { background: var(--primary); color: var(--primary-ink); }
+.trf-cnote { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.trf-cwarn { font-size: 13px; color: var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+.trf-clinks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.trf-clinks label, .trf-clinks a { flex: 1 1 140px; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 13px; text-decoration: none; cursor: pointer; }
+.trf-one { width: 100%; min-height: 44px; margin-top: 10px; background: none; border: 1px dashed var(--primary); border-radius: 10px; color: var(--primary); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
