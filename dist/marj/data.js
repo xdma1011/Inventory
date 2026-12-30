@@ -12,7 +12,8 @@ const inventoryData = [
                         { name: "شوربة عدس", sku: "sp-0175", unit: "Batch", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
             { name: "شعرية مطبوخة", sku: "sp-0160", unit: "G", packageSize: 1.0, secondOp: "/", secondVal: 0.4, isFixed: false, filter: "شعيرية", pkgBarcode: "", unitBarcode: "" },
             { name: "مهلبية منتجة", sku: "p-0163", unit: "PC", packageSize: 1, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
-            { name: "طبق كشري", sku: "sk-0042", unit: "PC", packageSize: 50.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
+            { name: "طبق كشري", sku: "sk-0042", unit: "PC", packageSize: 50.0, secondOp: "*", secondVal: 1, pkgName: "ربطة", pkgPlural: "ربطات", oldCartonSizes: [50], isFixed: false, note: "كرتونة = 300 طبق — الربطة = 50 — والخانات التانية بالحبة", pkgBarcode: "", unitBarcode: "" },
+            { name: "اغطية طبق كشري", sku: "sk-0095", unit: "PC", packageSize: 50, secondOp: "*", secondVal: 1, pkgName: "ربطة", pkgPlural: "ربطات", isFixed: false, note: "كرتونة = 300 غطا — الربطة = 50 — والخانات التانية بالحبة", filter: "غطا غطاء اغطية صحن كشري", pkgBarcode: "", unitBarcode: "" },
             { name: "علبة كمالة", sku: "sk-0099", unit: "PC", packageSize: 50.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
             { name: "علبة شوربة", sku: "sk-0128", unit: "PC", packageSize: 50.0, secondOp: "*", secondVal: 1, isFixed: false, note: "كرتون = 50 علبة", pkgBarcode: "", unitBarcode: "" },
             { name: "ملاعق", sku: "sk-0040", unit: "PC", packageSize: 25.0, secondOp: "*", secondVal: 25, isFixed: true, filter: "معالق ملاعق", pkgBarcode: "", unitBarcode: "" },
@@ -38,7 +39,7 @@ const inventoryData = [
             { name: "خلطة مهلبية", sku: "SP-200", unit: "PC", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" }
         ];
 
-const sectionStarts = { 0: "🏭 شيت الجرد 1 — الإنتاج", 11: "📦 شيت الجرد 2 — المواد والمشروبات" };
+const sectionStarts = { 0: "🏭 شيت الجرد 1 — الإنتاج", 10: "📦 شيت الجرد 2 — المواد والمشروبات" };
 
 // أسماء الأصناف القديمة (قبل تقصير الأسماء) — يستخدمها app.js تلقائياً كخطة بديلة لقراءة
 // أي بيانات محفوظة قديماً (محلياً أو بالسحابة) بمفاتيح الاسم الطويل، بدون ما تضيع
@@ -99,6 +100,7 @@ const countSheets = [
             ]},
             { id: 'sheet2', title: 'شيت الجرد 2 — المواد والمشروبات', icon: '📦', items: [
                 { n: 'طبق كشري', s: 'sk-0042' },
+                { n: 'اغطية صحن كشري', s: 'sk-0095' },
                 { n: 'علبة صوص الكشري كمالة', s: 'sk-0099' },
                 { n: 'علبة شوربة', s: 'sk-0128' },
                 { n: 'معالق', s: 'sk-0040' },

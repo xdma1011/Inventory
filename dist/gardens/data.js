@@ -2,7 +2,7 @@
 /* jshint esversion:6 */
 
 const inventoryData = [
-            { name: "صحن كشري", sku: "sk-0042", unit: "PC", packageSize: 50.0, secondOp: "*", secondVal: 1, isFixed: false, note: "كرتون = 50 صحن", filter: "طبق صحن كشري", pkgBarcode: "", unitBarcode: "" },
+            { name: "صحن كشري", sku: "sk-0042", unit: "PC", packageSize: 50.0, secondOp: "*", secondVal: 1, pkgName: "ربطة", pkgPlural: "ربطات", oldCartonSizes: [50], isFixed: false, note: "كرتونة = 300 صحن — الربطة = 50 — والخانات التانية بالحبة", filter: "طبق صحن كشري", pkgBarcode: "", unitBarcode: "" },
             { name: "الباشميل منتج", sku: "p-0123", unit: "PC", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, filter: "صحن صحون بشاميل منتجة", pkgBarcode: "", unitBarcode: "" },
             { name: "صحون ام علي منتج", sku: "p-0174", unit: "PC", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, filter: "صحن صحون ام علي منتجة", pkgBarcode: "", unitBarcode: "" },
             { name: "علبة مهلبية منتج", sku: "p-0163", unit: "PC", packageSize: 1.0, secondOp: "/", secondVal: 1, isFixed: false, filter: "علبة علب مهلبية منتجة", pkgBarcode: "", unitBarcode: "" },
@@ -54,8 +54,8 @@ const inventoryData = [
             { name: "فلفل ابيض", sku: "sk-0103", unit: "G", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
             { name: "ماجي", sku: "sk-0078", unit: "PC", packageSize: 24.0, secondOp: "*", secondVal: 1, isFixed: false, note: "كرتون = 24 حبة", pkgBarcode: "", unitBarcode: "" },
             { name: "بصل حب", sku: "sk-0073", unit: "G", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, filter: "بصل حب", pkgBarcode: "", unitBarcode: "" },
-            { name: "صحن بشاميل فاضي", sku: "sk-0092", unit: "PC", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, filter: "صحن بشاميل فاضي", pkgBarcode: "", unitBarcode: "" },
-            { name: "صحن ام علي فاضي", sku: "sk-0091", unit: "PC", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, filter: "صحن ام علي فاضي فارغ", pkgBarcode: "", unitBarcode: "" },
+            { name: "صحن بشاميل فاضي", sku: "sk-0092", unit: "PC", packageSize: 125, oldPackageSizes: [1], secondOp: "*", secondVal: 1, pkgName: "ربطة", pkgPlural: "ربطات", oldCartonSizes: [1], isFixed: false, note: "كرتونة = 1000 صحن — الربطة = 125 — والخانات التانية بالحبة", filter: "صحن بشاميل فاضي", pkgBarcode: "", unitBarcode: "" },
+            { name: "صحن ام علي فاضي", sku: "sk-0091", unit: "PC", packageSize: 125, oldPackageSizes: [1], secondOp: "*", secondVal: 1, pkgName: "ربطة", pkgPlural: "ربطات", oldCartonSizes: [1], isFixed: false, note: "كرتونة = 1000 صحن — الربطة = 125 — والخانات التانية بالحبة", filter: "صحن ام علي فاضي فارغ", pkgBarcode: "", unitBarcode: "" },
             { name: "علب مهلبية", sku: "sk-0177", unit: "PC", packageSize: 50.0, secondOp: "*", secondVal: 1, isFixed: false, note: "كرتون = 50 علبة", filter: "علب علبة مهلبية فاضي", pkgBarcode: "", unitBarcode: "" },
             { name: "علبة الشطة والدقة ارنون", sku: "sk-0097", unit: "PC", packageSize: 100.0, secondOp: "*", secondVal: 1, isFixed: false, note: "كرتون = 100 علبة", filter: "علب علبة شطة دقة الشطة الدقة ارنون", pkgBarcode: "", unitBarcode: "" },
             { name: "اكياس صغير", sku: "sk-0147", unit: "KG", packageSize: 1.0, secondOp: "*", secondVal: 1, isFixed: false, pkgBarcode: "", unitBarcode: "" },
