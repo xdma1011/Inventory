@@ -100,6 +100,8 @@
         .card small, .tiles .card small { font-size: 13px; }
         .card:hover { transform: translateY(-2px); }
     }
+    .hub-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; margin-inline-start: auto; margin-inline-end: 8px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 12px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 13.5px; font-weight: 700; text-decoration: none; }
+    .hub-link[hidden] { display: none; }
     @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover, .card:active { transform: none; } }
 </style>
 </head>
@@ -109,7 +111,7 @@
 
 <main class="home">
     <header class="hero">
-        <div class="hero-top"><span class="hero-mark" aria-hidden="true">📋</span><button type="button" class="theme-toggle">🌙 ليلي</button></div>
+        <div class="hero-top"><span class="hero-mark" aria-hidden="true">📋</span><a class="hub-link" id="hubBtn" href="/" hidden>تطبيقاتي</a><button type="button" class="theme-toggle">🌙 ليلي</button></div>
         <h1>نظام جرد المطعم</h1>
         <p id="heroDate"></p>
     </header>
@@ -133,6 +135,8 @@
 </main>
 
 <script>
+    // فات من صفحة «تطبيقاتي»: بنعرضله كبسة الرجوع إلها
+    try { document.getElementById('hubBtn').hidden = sessionStorage.getItem('hub') !== '1'; } catch (e) { /* بدونها */ }
     // تحية وتاريخ اليوم بالترويسة
     (function () {
         try {
